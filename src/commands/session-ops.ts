@@ -316,8 +316,9 @@ async function stopSession(db: StateDB, session: SessionRecord, descendant = fal
       // termination only if this attempt's row has not changed meanwhile.
       committed = db.compareAndSetStatus(session.id, expected.status, SESSION_STATUS.Dead, expected.version);
     }
-    if (committed) { defaultWakeup.cleanup(session.id); releaseMirageWorkspace(expected); }
-    if (committed || finished) return true;
+    if (committed) defaultWakeup.cleanup(session.id);
+    // The terminal is gone either way, even when a newer settlement won the row.
+    if (committed || finished) { releaseMirageWorkspace(expected); return true; }
   }
   throw new Error(`Session ${session.id} changed repeatedly after termination; kill status was not committed`);
 }

@@ -5,7 +5,7 @@ import { join } from "path";
 import { planLaunch, resume } from "../src/commands/launch";
 import { check, clean } from "../src/commands/session-ops";
 import { claudeCodeDriver } from "../src/drivers/claude-code";
-import { deleteMirageWorkspace, mirageShellEnv, mirageWorkspaceConfig, parseHide } from "../src/mirage-shell";
+import { createMirageWorkspace, deleteMirageWorkspace, mirageShellEnv, mirageWorkspaceConfig, parseHide } from "../src/mirage-shell";
 import { defaultRuntimeLayout } from "../src/runtime-layout";
 import { StateDB } from "../src/state";
 import { Tmux } from "../src/tmux";
@@ -45,7 +45,7 @@ describe("--shell mirage", () => {
   test("the claude command gets the mirage shell and only the Bash tool", () => {
     const command = claudeCodeDriver.buildLaunchCommand({ cwd: project, mirage: { workspace: "ahelpa-s1", shell: "/bin/mirage-bash" } });
     expect(command).toContain(`${mirageShellEnv("ahelpa-s1", "/bin/mirage-bash")} claude `);
-    expect(command).toContain("--tools Bash --strict-mcp-config");
+    expect(command).toContain("--tools Bash --strict-mcp-config --no-chrome --disallowedTools 'mcp__*'");
     expect(claudeCodeDriver.buildLaunchCommand({ cwd: project })).not.toContain("CLAUDE_CODE_SHELL");
   });
 
@@ -73,6 +73,21 @@ describe("--shell mirage", () => {
     expect(() => parseHide("../outside")).toThrow(/--hide/);
     expect(() => parseHide("/etc/passwd")).toThrow(/--hide/);
     expect(() => planLaunch({ db, agentType: "claude-code", task: "t", projectPath: project, parentId: "host", role: "reviewer", hide: "secrets" })).toThrow(/--hide requires --shell mirage/);
+  });
+
+  test("--hide also covers the zero-directory form of **/ and refuses to hide the result directory", () => {
+    const config = (hide: string) => (mirageWorkspaceConfig({ project, deliveryDir: join(project, ".ahelpa", "s1"), taskFile: join(root, "t", "task.md"), scratchDir: join(root, "t", "scratch", "s1"), hide: parseHide(hide) }) as any).profiles.reviewer.paths.hide as string[];
+    expect(config("**/credentials.json,config/**/secret.yml")).toEqual(expect.arrayContaining([
+      join(project, "**/credentials.json"), join(project, "credentials.json"),
+      join(project, "config/**/secret.yml"), join(project, "config/secret.yml"),
+    ]));
+    expect(() => config(".*")).toThrow(/would hide \.ahelpa/);
+    expect(() => config(".ahelpa")).toThrow(/result directory/);
+  });
+
+  test("the network commands Mirage has are denied", () => {
+    const commands = (mirageWorkspaceConfig({ project, deliveryDir: join(project, ".ahelpa", "s1"), taskFile: join(root, "t", "task.md"), scratchDir: join(root, "t", "scratch", "s1") }) as any).profiles.reviewer.commands;
+    expect(commands).toMatchObject({ curl: "deny", wget: "deny", gh: "deny", git: { clone: "deny", fetch: "deny", "ls-remote": "deny", commit: "deny" } });
   });
 
   test("the posture is on the session row: check reports it and resume refuses it", async () => {
@@ -114,6 +129,14 @@ describe("--shell mirage", () => {
       spyOn(Tmux, "hasSession").mockResolvedValue(false);
       expect((await clean(db)).removed).toBe(2);
       expect(readFileSync(calls, "utf8").trim()).toBe("workspace delete ahelpa-claude-mir2");
+    });
+
+    test("a failed create still asks the daemon to delete, since a timeout may follow a successful create", () => {
+      fakeMirage(1, "boom");
+      const delivery = join(project, ".ahelpa", "s9");
+      mkdirSync(delivery, { recursive: true });
+      expect(() => createMirageWorkspace("s9", { project, deliveryDir: delivery, taskFile: join(root, "t", "task.md"), scratchDir: join(root, "t", "scratch", "s9") })).toThrow(/create failed: boom/);
+      expect(readFileSync(calls, "utf8")).toContain("workspace delete ahelpa-s9");
     });
 
     test("a workspace that will not go away is one daemon.log line, never an error; already gone is silent", () => {

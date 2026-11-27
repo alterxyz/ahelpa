@@ -283,8 +283,10 @@ export const claudeCodeDriver: AgentDriver = {
   },
 
   buildLaunchCommand(opts: LaunchOptions): string {
-    // The file tools and MCP servers work on the host, outside the workspace: only Bash is left.
-    const mirage = opts.mirage ? ["--tools", "Bash", "--strict-mcp-config"] : [];
+    // The file tools, MCP servers, Claude in Chrome and tools that plugins
+    // register at run time (named mcp__<plugin>__<tool>, outside --strict-mcp-config)
+    // all work on the host, outside the workspace: only Bash is left.
+    const mirage = opts.mirage ? ["--tools", "Bash", "--strict-mcp-config", "--no-chrome", "--disallowedTools", shellEscape("mcp__*")] : [];
     const args = [...postureArgs(opts.safe), ...mirage, ...modelArgs(opts), ...sessionArgs(opts)];
     const env = opts.mirage ? `${mirageShellEnv(opts.mirage.workspace, opts.mirage.shell)} ` : "";
     return `cd ${shellEscape(opts.cwd)} && ${env}claude ${args.join(" ")}`;

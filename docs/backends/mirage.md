@@ -46,15 +46,38 @@ Mirage 0.1.0 sharp edges: the README's profile format is out of date (the code w
 
 Branch `claude/mirage-shell-probe-9bf31a`: `src/mirage-shell.ts`, a few lines in `src/drivers/claude-code.ts`, `src/drivers/types.ts`, `src/commands/launch.ts`, `src/command-contract.ts`, `src/state.ts`, `src/commands/session-ops.ts` and `src/daemon.ts`, and `tests/mirage-shell.test.ts`.
 
-- `launch claude --role reviewer --shell mirage [--hide "<glob>[,<glob>...]"]` writes `.ahelpa/<id>/mirage-workspace.json` (hidden from the helper) and creates workspace `ahelpa-<id>`: the project read-only at its own path, the result directory and scratch writable, the tmp dir read-only for the task file, `/tmp` in RAM, the session's Claude settings, `turns.log` and common secret files (`.env`, `.env.*`, `*.pem`, `*.key`) hidden, `gh`, `curl` and `git commit` denied, Mirage's `git` registered.
-- `--hide` takes project-relative globs under the same rules as `--scope` (no absolute paths, `..`, braces, ...), adds them to the default list, and hides everything beneath a plain directory entry. It needs `--shell mirage`.
-- Claude starts with `CLAUDE_CODE_SHELL`, `MIRAGE_WORKSPACE` (and `MIRAGE_DAEMON_URL`/`PORT` when the host set them), `--tools Bash --strict-mcp-config`.
+- `launch claude --role reviewer --shell mirage [--hide "<glob>[,<glob>...]"]` writes `.ahelpa/<id>/mirage-workspace.json` (hidden from the helper) and creates workspace `ahelpa-<id>`: the project read-only at its own path, the result directory and scratch writable, the tmp dir read-only for the task file, `/tmp` in RAM, the session's Claude settings, `turns.log` and common secret files (`.env`, `.env.*`, `*.pem`, `*.key`) hidden, `git commit` denied, and every network command Mirage 0.1.0 has without a configured token denied (`curl`, `wget`, `gh`, `git clone`/`fetch`/`ls-remote`), Mirage's `git` registered.
+- The whole ahelpa tmp dir is mounted read-only (other helpers' task files and pipes are readable), and so is the whole project, including other sessions' `.ahelpa/<id>/` (their settings, summaries and turn logs). Read-only, so not an escape, but not private either.
+- `--hide` takes project-relative globs, validated like `--scope` (no absolute paths, `..`, braces, ...), and adds them to the default list. A plain directory entry also hides what is under it, and each `**/` also gets its zero-directory form (`**/a` also hides `./a`), so the matches are the ones `--scope` would make. An entry that would hide the result directory or a parent of it (`.*`, `.ahelpa`) is refused. It needs `--shell mirage`.
+- Claude starts with `CLAUDE_CODE_SHELL`, `MIRAGE_WORKSPACE` (and `MIRAGE_DAEMON_URL`/`PORT` when the host set them), `--tools Bash --strict-mcp-config --no-chrome --disallowedTools 'mcp__*'`. The last two matter only in the TUI: there the request also carried Claude in Chrome's instructions and a tool a plugin registered at run time (`mcp__easel__chart`), which `--strict-mcp-config` does not remove and `claude -p` does not show. With them, the TUI request's tools are `Bash` plus the server-side `advisor`, `EndConversation` and a deferred-tool placeholder, with no ToolSearch to load more.
+- Mirage keeps symbolic links in its own layer: `ln -s` in a writable disk mount works inside the workspace but leaves nothing on the host disk, while a plain file does land there. So the helper cannot plant a link that a host write (`check.log`, a follow-up `task.md`) would follow.
+- `TMPDIR` is empty inside the workspace (the launch environment does not reach `mirage-bash`), so tools fall back to `/tmp`, which is RAM. The task contract's "TMPDIR points there" is not true under this posture.
+- Mirage's `git` cannot open a linked worktree: its `.git` file points into the main checkout, which is not mounted. A Mirage reviewer of a `--worktree` session or of a project under `.claude/worktrees/` cannot run `git diff`; give it the diff in the task.
 - The posture is the session row's `shell` column (`mirage` or null; added the same way as every other column, by `ALTER TABLE ... ADD COLUMN` when missing). `check` reports `shell`, `status` prints a `shell: mirage` line, and `resume` refuses a row with a shell rather than reopen it on the host shell.
-- The workspace is deleted when the session ends: a launch that fails, `kill` (once the row is dead), the daemon finding the terminal gone (Running or NeedsAttention settled dead, or a drain finishing), and `clean` for each row it removes. A delete never fails ahelpa's own cleanup: "already gone" is silent, anything else (daemon unreachable, `mirage` not on PATH, a 15 s timeout) is one line in `daemon.log`. The delete uses the deleting process's `MIRAGE_DAEMON_URL`/`PORT`, so a daemon started without them misses a Mirage daemon on a non-default port; `clean` from the host's shell then retries.
+- The workspace is deleted when the session ends: a launch that fails (also when `mirage workspace create` itself failed, since a timeout may come after the daemon made it), `kill` once its terminal is gone (also when a newer settlement won the row), the daemon finding the terminal gone (Running or NeedsAttention settled dead, or a drain finishing), and `clean` for each row it removes. An Idle or Error row whose terminal dies later is left to `clean`: the daemon sees such rows on every poll and would start a `mirage` process each time. A delete never fails ahelpa's own cleanup: Mirage's "error 404" is silent, anything else (daemon unreachable, `mirage` not on PATH, a 15 s timeout) is one line in `daemon.log` and is not retried. The delete uses the deleting process's `MIRAGE_DAEMON_URL`/`PORT`, so an ahelpa daemon started without them misses a Mirage daemon on a non-default port. Each delete blocks the ahelpa daemon's poll for up to 15 s, once per ended session.
+- An older ahelpa build or daemon on the same database ignores the `shell` column: it would resume a Mirage row onto the host shell and never delete its workspace. Restart the daemon after upgrading.
 - Refused for any other helper or role.
 - End to end (Sonnet, effort low): the reviewer found the planted bug, wrote `summary.md`, its append to the source file failed read-only, `wait` reported idle with no changed files, `turns.log` had both events.
 
 Not done: Codex reviewers; resume that rebuilds a workspace for the new session.
+
+## Review
+
+Round 1, 2026-11-27: the prototype reviewed its own branch, a `--shell mirage` Claude reviewer (Opus 5.5, effort high; Fable 5.2 was refused by its cyber classifier on the same task) on an exported copy of the branch with the diff in the project. It took 7.5 minutes, did not stall, and ran its own probes in the workspace (writes, links, hidden names, egress against a closed local port). The only thing the posture stopped it from doing was running the test suite or mutations: no `bun`. Findings and what was done:
+
+| # | Finding | Decision |
+| --- | --- | --- |
+| 1 | Host writes (`check.log`, `task.md`) follow a link the helper plants in its result directory | Rejected: tested on the host, a link made in the workspace never reaches the disk (above) |
+| 2 | `--hide "**/x"` misses `./x` | Fixed: zero-directory forms added |
+| 3 | `wget` and `git ls-remote`/`fetch` reach the network | Fixed: denied with `clone`; denial verified (exit 126) |
+| 4 | Workspace leaks when an Idle or Error row's terminal dies, or kill loses the row to a newer settlement | Kill case fixed; Idle/Error left to `clean` (per-poll cost), documented |
+| 5 | A create that times out after success leaks | Fixed: a failed create also deletes |
+| 6 | Mirage `git` cannot open a linked worktree | Documented; give the diff in the task |
+| 7 | Scratch is mounted before it exists, so its path is not resolved | Rejected: `launch.ts` creates scratch before the workspace |
+| 8 | "not found" treated as already gone; 15 s block in the daemon; `--hide` can hide the result dir | Fixed: only "error 404"; block documented; such `--hide` refused |
+| doc | stale tool flags, whole tmp dir and sibling `.ahelpa/` readable, `clean` retry wording, empty `TMPDIR`, old builds ignore the column | Fixed in this card |
+
+The run also found the TUI-only tools (Claude in Chrome instructions, `mcp__easel__chart`) that led to `--no-chrome --disallowedTools 'mcp__*'`.
 
 ## Merging into main: what else changes
 
