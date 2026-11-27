@@ -7,7 +7,7 @@
 // to the Bash tool and no MCP servers, since the file tools and MCP servers
 // work on the host directly. Evaluation: docs/backends/mirage.md.
 import { appendFileSync, existsSync, realpathSync, writeFileSync } from "fs";
-import { dirname, join, relative, sep } from "path";
+import { dirname, join } from "path";
 import { parseScope } from "./evidence";
 import { defaultRuntimeLayout } from "./runtime-layout";
 import { shellEscape } from "./shell";
@@ -25,10 +25,6 @@ export interface MirageShellPaths {
   hide?: string;
 }
 
-// Same rules as --scope: project-relative globs, no absolute paths or `..`.
-export function parseHide(raw: string): string {
-  try { return parseScope(raw); } catch (error) { throw new Error((error as Error).message.replace("--scope", "--hide")); }
-}
 
 export const mirageWorkspaceId = (sessionId: string): string => `ahelpa-${sessionId}`;
 
@@ -40,27 +36,36 @@ function disk(path: string, mode: "read" | "write") {
 
 // --hide entries as Mirage globs relative to the project. A plain directory
 // entry also hides what is under it. Mirage's `**/` needs at least one
-// directory, so each entry also gets its zero-directory form (`**/a` -> `a`,
-// `a/**/b` -> `a/b`), matching what Bun.Glob does for --scope.
-function hostHide(paths: MirageShellPaths): string[] {
-  if (!paths.hide) return [];
-  const globs = paths.hide.split(",").flatMap((entry) => {
-    const forms = new Set([entry]);
-    for (let form = entry; form.includes("**/");) forms.add(form = form.replace(/^\*\*\/|\/\*\*\//, (m) => m === "**/" ? "" : "/"));
+// directory, so every combination of dropping `**/` segments is listed too
+// (`**/a/**/b` also gives `a/**/b`, `**/a/b`, `a/b`), the matches Bun.Glob
+// makes for --scope. Mirage's `*` also crosses `/`, so a hide can reach deeper
+// than the same --scope glob would; the result directory is protected by a
+// show entry instead of by guessing those matches.
+const MAX_GLOBSTARS = 4;
+export function parseHide(raw: string): string {
+  let entries: string;
+  try { entries = parseScope(raw); } catch (error) { throw new Error((error as Error).message.replace("--scope", "--hide")); }
+  for (const entry of entries.split(",")) {
+    const segments = entry.split("/");
+    if (segments.some((segment) => segment.includes("**") && segment !== "**")) throw new Error(`--hide entry ${JSON.stringify(entry)} is invalid: ** must be a whole path segment`);
+    if (segments.filter((segment) => segment === "**").length > MAX_GLOBSTARS) throw new Error(`--hide entry ${JSON.stringify(entry)} has more than ${MAX_GLOBSTARS} ** segments`);
+    if (segments[0].startsWith(".ahelpa")) throw new Error(`--hide entry ${JSON.stringify(entry)} is invalid: .ahelpa holds the result directories`);
+  }
+  return entries;
+}
+
+function hostHide(hide: string | undefined): string[] {
+  if (!hide) return [];
+  return hide.split(",").flatMap((entry) => {
+    const segments = entry.split("/");
+    // A trailing ** has nothing after it to collapse onto.
+    const droppable = segments.flatMap((segment, index) => segment === "**" && index < segments.length - 1 ? [index] : []);
+    const forms = new Set<string>();
+    for (let mask = 0; mask < 1 << droppable.length; mask++) {
+      forms.add(segments.filter((_, index) => !droppable.some((at, bit) => at === index && mask & (1 << bit))).join("/"));
+    }
     return [...forms].flatMap((glob) => /[*?[]/.test(glob) ? [glob] : [glob, `${glob}/**`]);
   });
-  // Hiding the result directory or a parent of it hides the helper's own writable mount.
-  const delivery = relative(paths.project, paths.deliveryDir);
-  if (delivery && !delivery.startsWith("..")) {
-    const parts = delivery.split(sep);
-    const ancestors = parts.map((_, index) => parts.slice(0, index + 1).join("/"));
-    for (const glob of globs) {
-      const matcher = new Bun.Glob(glob);
-      const hit = ancestors.find((ancestor) => matcher.match(ancestor));
-      if (hit) throw new Error(`--hide entry ${JSON.stringify(glob)} would hide ${hit}, which holds the helper's result directory`);
-    }
-  }
-  return globs;
 }
 
 // JSON is YAML, so `mirage workspace create` reads this file as is.
@@ -69,7 +74,7 @@ export function mirageWorkspaceConfig(paths: MirageShellPaths): object {
   return {
     mounts: {
       "/tmp": { vfs: "ram", mode: "write" },
-      // ponytail: other helpers' task files under the tmp dir stay readable (read-only, same user); a per-session task dir would close it.
+      // ponytail: other helpers' task files and pipes under the tmp dir stay readable (read-only, same user); a per-session task dir would close it.
       [taskDir]: disk(taskDir, "read"),
       [paths.scratchDir]: disk(paths.scratchDir, "write"),
       [paths.project]: disk(paths.project, "read"),
@@ -83,13 +88,18 @@ export function mirageWorkspaceConfig(paths: MirageShellPaths): object {
             join(paths.deliveryDir, "claude-settings.json"),
             join(paths.deliveryDir, "turns.log"),
             join(paths.deliveryDir, MIRAGE_CONFIG_FILE),
-            // ponytail: other helpers' scratch stays visible read-only; hiding the scratch root would hide this helper's own mount too.
             join(taskDir, "interventions"),
+            // Other sessions' scratch and results; the shows below re-open this session's own.
+            join(taskDir, "scratch"),
+            join(paths.project, ".ahelpa"),
             // Common secret files; `**/` matches at least one directory, so the top level is listed too.
             ...SECRET_GLOBS.flatMap((glob) => [join(paths.project, glob), join(paths.project, "**", glob)]),
             // Host-given (--hide).
-            ...hostHide(paths).map((glob) => join(paths.project, glob)),
+            ...hostHide(paths.hide).map((glob) => join(paths.project, glob)),
           ],
+          // A show deeper than every hide over it wins (Mirage's anchor-depth
+          // rule); the hidden names above sit inside the result directory, deeper still.
+          show: [paths.deliveryDir, paths.scratchDir],
         },
         // Every name here must be a command or subcommand Mirage has: an unknown
         // one fails the whole workspace (Mirage 0.1.0 has no `git push` at all).

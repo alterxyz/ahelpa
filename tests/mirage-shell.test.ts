@@ -37,8 +37,9 @@ describe("--shell mirage", () => {
     const hide: string[] = config.profiles.reviewer.paths.hide;
     expect(hide).toContain(join(delivery, "claude-settings.json"));
     expect(hide).toEqual(expect.arrayContaining([join(project, ".env"), join(project, "**", ".env")]));
-    // Hiding a parent of the scratch mount would hide the helper's own scratch.
-    expect(hide.some((path) => join(root, "tmp", "scratch", "s1").startsWith(path))).toBe(false);
+    // Other sessions' results and scratch are hidden; this session's are re-opened by shows.
+    expect(hide).toEqual(expect.arrayContaining([join(project, ".ahelpa"), join(root, "tmp", "scratch")]));
+    expect(config.profiles.reviewer.paths.show).toEqual([delivery, join(root, "tmp", "scratch", "s1")]);
     expect(config.profiles.reviewer.commands.gh).toBe("deny");
   });
 
@@ -75,14 +76,20 @@ describe("--shell mirage", () => {
     expect(() => planLaunch({ db, agentType: "claude-code", task: "t", projectPath: project, parentId: "host", role: "reviewer", hide: "secrets" })).toThrow(/--hide requires --shell mirage/);
   });
 
-  test("--hide also covers the zero-directory form of **/ and refuses to hide the result directory", () => {
+  test("--hide also covers every zero-directory form of **/ and refuses entries that cannot be expanded", () => {
     const config = (hide: string) => (mirageWorkspaceConfig({ project, deliveryDir: join(project, ".ahelpa", "s1"), taskFile: join(root, "t", "task.md"), scratchDir: join(root, "t", "scratch", "s1"), hide: parseHide(hide) }) as any).profiles.reviewer.paths.hide as string[];
     expect(config("**/credentials.json,config/**/secret.yml")).toEqual(expect.arrayContaining([
       join(project, "**/credentials.json"), join(project, "credentials.json"),
       join(project, "config/**/secret.yml"), join(project, "config/secret.yml"),
     ]));
-    expect(() => config(".*")).toThrow(/would hide \.ahelpa/);
-    expect(() => config(".ahelpa")).toThrow(/result directory/);
+    // Every combination of dropped **/ segments (a single left-to-right pass misses **/secrets/token.txt).
+    expect(config("**/secrets/**/token.txt")).toEqual(expect.arrayContaining(["**/secrets/**/token.txt", "secrets/**/token.txt", "**/secrets/token.txt", "secrets/token.txt"].map((glob) => join(project, glob))));
+    expect(config("logs/**")).toContain(join(project, "logs/**"));
+    // Mirage's * crosses /, so the result directory is kept by the show, not by refusing globs.
+    expect(() => config(".*")).not.toThrow();
+    expect(() => parseHide(".ahelpa/s1")).toThrow(/result directories/);
+    expect(() => parseHide("foo**/token.txt")).toThrow(/whole path segment/);
+    expect(() => parseHide("**/a/**/b/**/c/**/d/**/e")).toThrow(/more than 4/);
   });
 
   test("the network commands Mirage has are denied", () => {
