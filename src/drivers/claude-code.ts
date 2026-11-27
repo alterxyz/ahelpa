@@ -4,6 +4,7 @@ import { defaultRuntimeLayout } from "../runtime-layout";
 import { turnHookCommand } from "../turn-hooks";
 import type { AgentDriver, DetectedStatus, DriverRuntime, LaunchOptions, ModelSwitchOptions, ResumeOptions, TaskSubmissionContext } from "./types";
 import { TASK_INSTRUCTION_PREFIX } from "../file-handoff";
+import { mirageShellEnv } from "../mirage-shell";
 import { shellEscape } from "../shell";
 import { detectSentinelOutcome, detectSentinelStatus } from "./sentinels";
 import { findModelChoice, findSelectedChoice, parseModelMenuChoices, waitForOutput } from "./model-menu";
@@ -282,8 +283,11 @@ export const claudeCodeDriver: AgentDriver = {
   },
 
   buildLaunchCommand(opts: LaunchOptions): string {
-    const args = [...postureArgs(opts.safe), ...modelArgs(opts), ...sessionArgs(opts)];
-    return `cd ${shellEscape(opts.cwd)} && claude ${args.join(" ")}`;
+    // The file tools and MCP servers work on the host, outside the workspace: only Bash is left.
+    const mirage = opts.mirage ? ["--tools", "Bash", "--strict-mcp-config"] : [];
+    const args = [...postureArgs(opts.safe), ...mirage, ...modelArgs(opts), ...sessionArgs(opts)];
+    const env = opts.mirage ? `${mirageShellEnv(opts.mirage.workspace, opts.mirage.shell)} ` : "";
+    return `cd ${shellEscape(opts.cwd)} && ${env}claude ${args.join(" ")}`;
   },
 
   buildResumeCommand(opts: ResumeOptions): string {

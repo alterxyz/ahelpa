@@ -150,7 +150,7 @@ export const COMMAND_CONTRACTS: CommandContract[] = [
   },
   {
     name: "launch",
-    usage: "launch <name> (--task \"...\" | --file <path>) [--role worker|advisor|reviewer] [--label \"...\"] [--project <path>] [--parent <id>] [--job <id>] [--safe] [--model <model>] [--effort <level>] [--check \"<cmd>\"] [--scope \"<glob>[,<glob>...]\"] [--after <id>] [--unblind] [--worktree]",
+    usage: "launch <name> (--task \"...\" | --file <path>) [--role worker|advisor|reviewer] [--label \"...\"] [--project <path>] [--parent <id>] [--job <id>] [--safe] [--model <model>] [--effort <level>] [--check \"<cmd>\"] [--scope \"<glob>[,<glob>...]\"] [--after <id>] [--unblind] [--worktree] [--shell mirage]",
     description: "Launch a helper agent",
     minPositionals: 1,
     flags: {
@@ -169,6 +169,7 @@ export const COMMAND_CONTRACTS: CommandContract[] = [
       unblind: { kind: "boolean" },
       worktree: { kind: "boolean" },
       job: { kind: "string" },
+      shell: { kind: "string" },
     },
     async run(ctx) {
       // Read before launching: the new hand reads the previous one's result as
@@ -193,6 +194,7 @@ export const COMMAND_CONTRACTS: CommandContract[] = [
         unblind: ctx.flags.booleans.unblind,
         worktree: ctx.flags.booleans.worktree,
         job: ctx.flags.strings.job,
+        shell: ctx.flags.strings.shell,
         taskFromFile: Boolean(ctx.flags.strings.file),
       });
       ctx.print(JSON.stringify(result, null, 2));
