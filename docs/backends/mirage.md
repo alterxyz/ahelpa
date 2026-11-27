@@ -89,6 +89,13 @@ Round 2, the same day: a Codex reviewer (gpt-6-astra, effort medium, host shell)
 
 A follow-up on that commit (the same Codex conversation, resumed, 2.5 minutes, again with Mirage's matcher and three mutations) confirmed the three fixes and that the shows re-open no other session's files, and found that the result-directory show re-opened what the pattern hides match inside it (`.env`, `artifacts/id.key`, a host `**/private.txt`). Fixed by anchoring each pattern again at the result directory. A live workspace built from the generated config then gave the expected answer in all 15 cases: the summary, artifacts, own scratch, task file and project readable or writable as designed; the settings, `.env`, `*.key`, the host-hidden files inside and outside the results, another session's results and scratch, and project writes refused. This last fix has had no independent review.
 
+## After a merge: making the command log usable
+
+Not implemented. Found 2026-11-27 by a probe that turned the Mirage command log of the end-to-end reviewer run into structured events: 95 log lines came from only 11 submitted commands, 66 of the 69 non-zero exits were Claude Code's own shell-snapshot script, and 49 of the 52 writes went to the runtime's own RAM mount. As it stands the log is no clean record of what the helper did, which agrees with not wiring it into `wait` (above). Two things ahelpa would have to add:
+
+1. A binding written at launch: Mirage workspace id and Mirage session id ↔ the helper's ahelpa session id and Claude session id. The log lines carry neither the workspace id nor anything that names the helper.
+2. Marking, or not recording, the runtime's own start-up lines (the shell snapshot), so that what remains is the commands the agent typed. `mirage shell --no-record` exists (it sends `record: false` and "keeps this line out of the session's history"), but `mirage-bash`, which Claude calls per command, has no such switch, and whether `record: false` also keeps a line out of `workspace logs` is untested. Options: a Mirage session per helper with recording switched on only after start-up, or filtering the snapshot lines by their known shape.
+
 ## Merging into main: what else changes
 
 Every file below has uncommitted work in the owner's main checkout as of 2026-11-27, so the branch leaves them alone; edit them at merge time.
