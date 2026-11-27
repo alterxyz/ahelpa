@@ -12,7 +12,7 @@ import { defaultRuntimeLayout, deliveryRootFor, mainCheckoutOf } from "../runtim
 import { isTaskInstructionEcho, ORIGINAL_ASK_UNAVAILABLE, planFileHandoff, planSessionHandoff, prepareFileHandoff, type FileHandoffPlan, type HandoffContext } from "../file-handoff";
 import { requireAuthorizedSession } from "../session-access";
 import { SESSION_STATUS } from "../session-lifecycle";
-import { createMirageWorkspace, deleteMirageWorkspace, MIRAGE_CONFIG_FILE, mirageBashPath, mirageWorkspaceId } from "../mirage-shell";
+import { createMirageWorkspace, deleteMirageWorkspace, mirageBashPath, mirageWorkspaceId, parseHide } from "../mirage-shell";
 import { shellEscape } from "../shell";
 import { deliverTurn } from "../turn-delivery";
 import { resolveLaunchProfile } from "../launch-profiles";
@@ -46,6 +46,8 @@ export interface LaunchInput {
   job?: string;
   // "mirage": run the helper's Bash in a Mirage workspace (claude reviewers only; src/mirage-shell.ts).
   shell?: string;
+  // Comma-separated project-relative globs the Mirage workspace also hides (--shell mirage only).
+  hide?: string;
 }
 
 export interface WriterConflict {
@@ -240,6 +242,10 @@ export function planLaunch(input: LaunchInput): LaunchPlan {
   if (input.shell !== undefined) {
     if (input.shell !== "mirage") throw new Error(`--shell accepts only mirage, not ${input.shell}`);
     if (entry.harnessId !== "claude-code" || input.role !== "reviewer") throw new Error("--shell mirage requires a claude helper with --role reviewer");
+  }
+  if (input.hide !== undefined) {
+    if (input.shell !== "mirage") throw new Error("--hide requires --shell mirage");
+    input = { ...input, hide: parseHide(input.hide) };
   }
   // Resolve once in the caller's working directory. The helper changes cwd,
   // and a later resume may be invoked from an entirely different directory.
@@ -495,6 +501,7 @@ export async function executeLaunch(plan: LaunchPlan): Promise<LaunchResult> {
       effort: plan.input.effort,
       role: plan.input.role,
       safe: plan.input.safe,
+      shell: plan.input.shell ?? null,
       checkCmd: plan.input.check,
       scope: plan.input.scope,
       afterId: plan.input.after,
@@ -527,7 +534,7 @@ export async function executeLaunch(plan: LaunchPlan): Promise<LaunchResult> {
       plan.driver.prepareLaunchFiles?.({ cwd: plan.input.projectPath, sessionId: plan.sessionId, deliveryDir: plan.fileHandoff.sessionDeliveryDir });
     }
     if (plan.input.shell) {
-      createMirageWorkspace(plan.sessionId, { project: plan.input.projectPath, deliveryDir: plan.fileHandoff.sessionDeliveryDir, taskFile: plan.fileHandoff.taskFilePath, scratchDir: plan.fileHandoff.scratchDir });
+      createMirageWorkspace(plan.sessionId, { project: plan.input.projectPath, deliveryDir: plan.fileHandoff.sessionDeliveryDir, taskFile: plan.fileHandoff.taskFilePath, scratchDir: plan.fileHandoff.scratchDir, hide: plan.input.hide });
       mirageCreated = true;
     }
     await Tmux.create(plan.sessionId, plan.launchCmd);
@@ -695,8 +702,8 @@ export async function resume(input: ResumeInput): Promise<ResumeResult> {
   }
   const projectPath = resolveProjectPath(oldSession.projectPath);
   const sourceHandoff = planSessionHandoff(oldSession);
-  // ponytail: the posture is not on the row yet, so a mirage helper is refused rather than resumed onto the host shell.
-  if (existsSync(join(sourceHandoff.sessionDeliveryDir, MIRAGE_CONFIG_FILE))) {
+  // ponytail: resume does not rebuild a workspace for the new session, so a mirage helper is refused rather than resumed onto the host shell.
+  if (oldSession.shell) {
     throw new Error(`Cannot resume: ${input.sessionId} ran with --shell mirage, which resume does not carry; launch a new reviewer`);
   }
 

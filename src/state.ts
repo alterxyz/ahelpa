@@ -31,6 +31,8 @@ export interface SessionRecord {
   effort?: string | null;
   role?: HelperRole | null;
   safe: boolean;
+  // "mirage" when the helper's Bash runs in a Mirage workspace (src/mirage-shell.ts); null = host shell.
+  shell?: string | null;
   checkCmd?: string | null;
   // Host-declared globs the helper's changes belong in; null = no scope (see --scope).
   scope?: string | null;
@@ -69,6 +71,7 @@ export interface CreateSessionInput {
   effort?: string | null;
   role?: HelperRole | null;
   safe?: boolean;
+  shell?: string | null;
   checkCmd?: string | null;
   scope?: string | null;
   baseCommit?: string | null;
@@ -111,6 +114,7 @@ interface SessionRow {
   effort: string | null;
   role: HelperRole | null;
   safe: number;
+  shell: string | null;
   check_cmd: string | null;
   scope: string | null;
   base_commit: string | null;
@@ -152,6 +156,7 @@ function rowToRecord(row: SessionRow): SessionRecord {
     effort: row.effort,
     role: row.role,
     safe: row.safe === 1,
+    shell: row.shell,
     checkCmd: row.check_cmd,
     scope: row.scope,
     baseCommit: row.base_commit,
@@ -255,7 +260,7 @@ export class StateDB {
         }
         // Migration: acceptance command, launch baseline, and hand lineage for evidence.
         // job_id groups the hands of one change so they can be checked and awaited together.
-        for (const column of ["check_cmd", "base_commit", "after_id", "nudged_at", "job_id", "target_fingerprint", "target_result_dirs", "delivery_root", "unblind", "scope", "turn_started_at", "turn_input_digest", "turn_input_history", "turn_in_flight"]) {
+        for (const column of ["check_cmd", "base_commit", "after_id", "nudged_at", "job_id", "target_fingerprint", "target_result_dirs", "delivery_root", "unblind", "scope", "turn_started_at", "turn_input_digest", "turn_input_history", "turn_in_flight", "shell"]) {
           if (!columns.some((existing) => existing.name === column)) {
             this.db.exec(`ALTER TABLE sessions ADD COLUMN ${column} TEXT`);
           }
@@ -296,8 +301,8 @@ export class StateDB {
     const now = new Date().toISOString();
     const depth = input.depth ?? 1;
     this.db.prepare(`
-      INSERT INTO sessions (id, parent_id, agent_type, task, status, owner_token, project_path, created_at, updated_at, label, depth, resumed_from, model, effort, safe, role, check_cmd, base_commit, after_id, job_id, launch_pid, target_fingerprint, target_result_dirs, delivery_root, unblind, mail_budget, scope)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO sessions (id, parent_id, agent_type, task, status, owner_token, project_path, created_at, updated_at, label, depth, resumed_from, model, effort, safe, role, check_cmd, base_commit, after_id, job_id, launch_pid, target_fingerprint, target_result_dirs, delivery_root, unblind, mail_budget, scope, shell)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       input.id,
       input.parentId,
@@ -326,6 +331,7 @@ export class StateDB {
       input.unblind === undefined ? null : String(input.unblind),
       input.mailBudget ?? null,
       input.scope ?? null,
+      input.shell ?? null,
     );
     return this.getSession(input.id) as SessionRecord;
   }

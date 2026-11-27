@@ -24,6 +24,7 @@ import { deliverTurn } from "../turn-delivery";
 import { settle } from "../settle";
 import { ownsInterventionLease, releaseInterventionLease, takeInterventionLease, type InterventionLease } from "../intervention-lease";
 import { resolveParentId } from "../caller-identity";
+import { releaseMirageWorkspace } from "../mirage-shell";
 
 interface AuthContext { db: StateDB; session: SessionRecord; }
 
@@ -315,7 +316,7 @@ async function stopSession(db: StateDB, session: SessionRecord, descendant = fal
       // termination only if this attempt's row has not changed meanwhile.
       committed = db.compareAndSetStatus(session.id, expected.status, SESSION_STATUS.Dead, expected.version);
     }
-    if (committed) defaultWakeup.cleanup(session.id);
+    if (committed) { defaultWakeup.cleanup(session.id); releaseMirageWorkspace(expected); }
     if (committed || finished) return true;
   }
   throw new Error(`Session ${session.id} changed repeatedly after termination; kill status was not committed`);
@@ -388,7 +389,7 @@ export function check(db: StateDB, parentId?: string, jobId?: string, callerId =
     id: s.id, agentType: s.agentType, status: s.status,
     ...archive.reasonFor(s),
     relationship: sessionRelationship(s, callerId, caller),
-    role: s.role ?? null, model: s.model ?? null, effort: s.effort ?? null,
+    role: s.role ?? null, model: s.model ?? null, effort: s.effort ?? null, shell: s.shell ?? null,
     task: s.task.slice(0, 80), label: s.label, updatedAt: s.updatedAt,
     agentResumeId: s.agentResumeId ?? null, resumedFrom: s.resumedFrom ?? null,
     afterId: s.afterId ?? null, jobId: s.jobId ?? null, checkCmd: s.checkCmd ?? null, scope: s.scope ?? null, projectPath: s.projectPath,
@@ -410,6 +411,7 @@ export function status(db: StateDB, daemonRunning: boolean, callerId = resolvePa
     output += `${s.id.padEnd(22)} ${s.agentType.padEnd(14)} ${(s.role ?? "-").padEnd(10)} ${s.status.padEnd(10)} ${String(nesting.depth).padEnd(5)} ${(nesting.parentSessionId || "-").padEnd(22)} ${(s.jobId || "-").padEnd(12)} ${(s.label || "").padEnd(14)} ${sessionRelationship(s, callerId, caller).padEnd(12)} ${age}\n`;
     const { reason } = archive.reasonFor(s);
     if (reason) output += `  reason: ${reason}\n`;
+    if (s.shell) output += `  shell: ${s.shell}\n`;
   }
   return output;
 }
@@ -432,6 +434,7 @@ export async function clean(db: StateDB, layout: RuntimeLayout = defaultRuntimeL
     if (!await Tmux.hasSession(session.id)) absent.add(session.id);
   }
   let removed = 0;
+  const released: SessionRecord[] = [];
   db.immediateTransaction(() => {
     // Launch/settle may have changed records while liveness checks awaited.
     const current = db.listSessions();
@@ -445,10 +448,14 @@ export async function clean(db: StateDB, layout: RuntimeLayout = defaultRuntimeL
       if (retained.has(id)) continue;
       wakeup.cleanup(id);
       try { unlinkSync(layout.taskFilePath(id)); } catch {}
+      const row = current.find((session) => session.id === id);
+      if (row) released.push(row);
       db.deleteSession(id);
       removed++;
     }
   });
+  // Outside the write lock: each delete is a mirage subprocess.
+  for (const session of released) releaseMirageWorkspace(session);
   return { removed, orphanFiles: await sweepOrphanFiles(db, layout) };
 }
 

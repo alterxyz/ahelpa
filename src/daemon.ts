@@ -17,6 +17,7 @@ import type { AgentDriver, DriverRuntime } from "./drivers/types";
 import { deliverTurn } from "./turn-delivery";
 import { planSessionHandoff } from "./file-handoff";
 import { FIFO } from "./fifo";
+import { releaseMirageWorkspace } from "./mirage-shell";
 
 const AHELPA_DIR = defaultRuntimeLayout.ahelpaHomeDir();
 export const DAEMON_SUBCOMMAND = "__daemon";
@@ -139,9 +140,10 @@ async function finishMissingSession(db: StateDB, archive: Archive, session: Sess
     }, session.status, session.version);
     // A stale liveness result must also leave the new turn's runtime files intact.
     if (!settled) return;
+    releaseMirageWorkspace(session);
   } else if (session.status === SESSION_STATUS.Draining) {
     // Draining is cleanup after successful settlement, not a new result.
-    db.compareAndSetStatus(session.id, SESSION_STATUS.Draining, SESSION_STATUS.Idle);
+    if (db.compareAndSetStatus(session.id, SESSION_STATUS.Draining, SESSION_STATUS.Idle)) releaseMirageWorkspace(session);
   }
   drainingAt.delete(session.id);
   idleCount.delete(session.id);

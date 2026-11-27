@@ -1,11 +1,14 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "fs";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { planLaunch } from "../src/commands/launch";
+import { planLaunch, resume } from "../src/commands/launch";
+import { check, clean } from "../src/commands/session-ops";
 import { claudeCodeDriver } from "../src/drivers/claude-code";
-import { mirageShellEnv, mirageWorkspaceConfig } from "../src/mirage-shell";
+import { deleteMirageWorkspace, mirageShellEnv, mirageWorkspaceConfig, parseHide } from "../src/mirage-shell";
+import { defaultRuntimeLayout } from "../src/runtime-layout";
 import { StateDB } from "../src/state";
+import { Tmux } from "../src/tmux";
 
 describe("--shell mirage", () => {
   let root: string;
@@ -61,5 +64,71 @@ describe("--shell mirage", () => {
   test.skipIf(!Bun.which("mirage-bash"))("a claude reviewer launch command runs in the session's workspace", () => {
     const plan = planLaunch({ db, agentType: "claude-code", task: "t", projectPath: project, parentId: "host", role: "reviewer", shell: "mirage" });
     expect(plan.launchCmd).toContain(`MIRAGE_WORKSPACE='ahelpa-${plan.sessionId}'`);
+  });
+
+  test("--hide adds project-relative globs; a plain directory also hides what is under it", () => {
+    const hide: string[] = (mirageWorkspaceConfig({ project, deliveryDir: join(project, ".ahelpa", "s1"), taskFile: join(root, "t", "task.md"), scratchDir: join(root, "t", "scratch", "s1"), hide: parseHide("./secrets/,*.sqlite") }) as any).profiles.reviewer.paths.hide;
+    expect(hide).toEqual(expect.arrayContaining([join(project, "secrets"), join(project, "secrets", "**"), join(project, "*.sqlite"), join(project, ".env")]));
+    expect(hide).not.toContain(join(project, "*.sqlite", "**"));
+    expect(() => parseHide("../outside")).toThrow(/--hide/);
+    expect(() => parseHide("/etc/passwd")).toThrow(/--hide/);
+    expect(() => planLaunch({ db, agentType: "claude-code", task: "t", projectPath: project, parentId: "host", role: "reviewer", hide: "secrets" })).toThrow(/--hide requires --shell mirage/);
+  });
+
+  test("the posture is on the session row: check reports it and resume refuses it", async () => {
+    db.createSession({ id: "claude-mir1", parentId: "host", agentType: "claude-code", task: "t", ownerToken: "tok", projectPath: project, role: "reviewer", shell: "mirage" });
+    db.createSession({ id: "claude-host1", parentId: "host", agentType: "claude-code", task: "t", ownerToken: "tok2", projectPath: project });
+    expect(db.getSession("claude-mir1")!.shell).toBe("mirage");
+    expect(db.getSession("claude-host1")!.shell).toBeNull();
+    const rows = check(db, "host", undefined, "host");
+    expect(rows.find((row) => row.id === "claude-mir1")!.shell).toBe("mirage");
+    db.updateStatus("claude-mir1", "dead");
+    db.updateResumeId("claude-mir1", "uuid-1");
+    await expect(resume({ db, sessionId: "claude-mir1", ownerToken: "tok" })).rejects.toThrow(/--shell mirage/);
+  });
+
+  describe("workspace cleanup", () => {
+    let bin: string;
+    let calls: string;
+    let savedPath: string | undefined;
+    beforeEach(() => {
+      bin = join(root, "bin");
+      calls = join(root, "mirage-calls");
+      mkdirSync(bin);
+      savedPath = process.env.PATH;
+      process.env.PATH = `${bin}:/usr/bin:/bin`;
+      mkdirSync(defaultRuntimeLayout.ahelpaHomeDir(), { recursive: true });
+    });
+    afterEach(() => { process.env.PATH = savedPath; });
+    const fakeMirage = (exitCode: number, stderr = "") => {
+      writeFileSync(join(bin, "mirage"), `#!/bin/sh\necho "$@" >> '${calls}'\necho '${stderr}' >&2\nexit ${exitCode}\n`);
+      chmodSync(join(bin, "mirage"), 0o755);
+    };
+
+    test("clean deletes the workspace of each mirage row it removes, and only those", async () => {
+      fakeMirage(0);
+      db.createSession({ id: "claude-mir2", parentId: "host", agentType: "claude-code", task: "t", ownerToken: "tok", projectPath: project, role: "reviewer", shell: "mirage" });
+      db.createSession({ id: "claude-host2", parentId: "host", agentType: "claude-code", task: "t", ownerToken: "tok2", projectPath: project });
+      db.updateStatus("claude-mir2", "dead");
+      db.updateStatus("claude-host2", "dead");
+      spyOn(Tmux, "hasSession").mockResolvedValue(false);
+      expect((await clean(db)).removed).toBe(2);
+      expect(readFileSync(calls, "utf8").trim()).toBe("workspace delete ahelpa-claude-mir2");
+    });
+
+    test("a workspace that will not go away is one daemon.log line, never an error; already gone is silent", () => {
+      const logPath = defaultRuntimeLayout.daemonLogPath();
+      const before = existsSync(logPath) ? readFileSync(logPath, "utf8") : "";
+      fakeMirage(2, "error 404: workspace not found");
+      expect(() => deleteMirageWorkspace("s-gone")).not.toThrow();
+      fakeMirage(1, "connection refused");
+      expect(() => deleteMirageWorkspace("s-stuck")).not.toThrow();
+      process.env.PATH = "/nonexistent";
+      expect(() => deleteMirageWorkspace("s-nobin")).not.toThrow();
+      const added = (existsSync(logPath) ? readFileSync(logPath, "utf8") : "").slice(before.length);
+      expect(added).not.toContain("s-gone");
+      expect(added).toContain("s-stuck: mirage workspace ahelpa-s-stuck not deleted: connection refused");
+      expect(added).toContain("s-nobin: mirage workspace ahelpa-s-nobin not deleted");
+    });
   });
 });

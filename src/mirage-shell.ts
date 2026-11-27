@@ -6,9 +6,12 @@
 // every command lands in `mirage workspace logs`. The driver also limits Claude
 // to the Bash tool and no MCP servers, since the file tools and MCP servers
 // work on the host directly. Evaluation: docs/backends/mirage.md.
-import { existsSync, realpathSync, writeFileSync } from "fs";
+import { appendFileSync, existsSync, realpathSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
+import { parseScope } from "./evidence";
+import { defaultRuntimeLayout } from "./runtime-layout";
 import { shellEscape } from "./shell";
+import type { SessionRecord } from "./state";
 
 export const MIRAGE_CONFIG_FILE = "mirage-workspace.json";
 const SECRET_GLOBS = [".env", ".env.*", "*.pem", "*.key"];
@@ -18,6 +21,13 @@ export interface MirageShellPaths {
   deliveryDir: string;
   taskFile: string;
   scratchDir: string;
+  // Canonical --hide globs, relative to the project, comma-joined (see parseHide).
+  hide?: string;
+}
+
+// Same rules as --scope: project-relative globs, no absolute paths or `..`.
+export function parseHide(raw: string): string {
+  try { return parseScope(raw); } catch (error) { throw new Error((error as Error).message.replace("--scope", "--hide")); }
 }
 
 export const mirageWorkspaceId = (sessionId: string): string => `ahelpa-${sessionId}`;
@@ -51,8 +61,10 @@ export function mirageWorkspaceConfig(paths: MirageShellPaths): object {
             // ponytail: other helpers' scratch stays visible read-only; hiding the scratch root would hide this helper's own mount too.
             join(taskDir, "interventions"),
             // Common secret files; `**/` matches at least one directory, so the top level is listed too.
-            // ponytail: fixed list; a host-given `--hide` belongs here when a project needs more.
             ...SECRET_GLOBS.flatMap((glob) => [join(paths.project, glob), join(paths.project, "**", glob)]),
+            // Host-given (--hide). A plain directory entry also hides what is under it.
+            ...(paths.hide ? paths.hide.split(",").flatMap((glob) =>
+              /[*?[]/.test(glob) ? [join(paths.project, glob)] : [join(paths.project, glob), join(paths.project, glob, "**")]) : []),
           ],
         },
         // Every name here must be a command or subcommand Mirage has: an unknown
@@ -75,14 +87,37 @@ export function createMirageWorkspace(sessionId: string, paths: MirageShellPaths
   const id = mirageWorkspaceId(sessionId);
   const file = join(paths.deliveryDir, MIRAGE_CONFIG_FILE);
   writeFileSync(file, JSON.stringify(mirageWorkspaceConfig(paths), null, 2) + "\n", { flag: "wx", mode: 0o600 });
-  const result = Bun.spawnSync(["mirage", "workspace", "create", file, "--id", id], { stdout: "ignore", stderr: "pipe" });
+  const result = Bun.spawnSync(["mirage", "workspace", "create", file, "--id", id], { stdout: "ignore", stderr: "pipe", timeout: 30_000 });
   if (result.exitCode !== 0) throw new Error(`mirage workspace create failed: ${result.stderr.toString().trim()}`);
   return id;
 }
 
-// ponytail: only launch failure deletes the workspace; kill and settlement leave it to `mirage workspace delete ahelpa-<id>`.
+// Never throws: a workspace that will not go away must not fail ahelpa's own
+// cleanup. A failure other than "already gone" is one line in daemon.log.
+// ponytail: uses this process's MIRAGE_DAEMON_URL/PORT; a daemon started without them misses a non-default mirage daemon, and the line says so.
 export function deleteMirageWorkspace(sessionId: string): void {
-  Bun.spawnSync(["mirage", "workspace", "delete", mirageWorkspaceId(sessionId)], { stdout: "ignore", stderr: "ignore" });
+  const id = mirageWorkspaceId(sessionId);
+  let problem: string | null;
+  try {
+    const mirage = Bun.which("mirage", { PATH: process.env.PATH ?? "" });
+    if (!mirage) throw new Error("mirage is not on PATH");
+    // A port held by something other than a mirage daemon can hang the client.
+    const result = Bun.spawnSync([mirage, "workspace", "delete", id], { stdout: "ignore", stderr: "pipe", timeout: 15_000 });
+    const stderr = result.stderr.toString().trim();
+    problem = result.exitCode === 0 || /\b404\b|not found/i.test(stderr) ? null
+      : stderr || (result.exitCode === null ? "timed out" : `exit ${result.exitCode}`);
+  } catch (error) {
+    problem = (error as Error).message;
+  }
+  if (!problem) return;
+  try {
+    appendFileSync(defaultRuntimeLayout.daemonLogPath(), `[${new Date().toISOString()}] ${sessionId}: mirage workspace ${id} not deleted: ${problem}\n`);
+  } catch {}
+}
+
+// The session ended (killed, terminal gone, or its row cleaned).
+export function releaseMirageWorkspace(session: Pick<SessionRecord, "id" | "shell">): void {
+  if (session.shell === "mirage") deleteMirageWorkspace(session.id);
 }
 
 // Environment for the Claude process. The daemon address goes along when the

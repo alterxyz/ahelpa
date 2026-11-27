@@ -44,14 +44,30 @@ Mirage 0.1.0 sharp edges: the README's profile format is out of date (the code w
 
 ## The prototype
 
-Branch `claude/mirage-shell-probe-9bf31a`: `src/mirage-shell.ts`, a few lines in `src/drivers/claude-code.ts`, `src/drivers/types.ts`, `src/commands/launch.ts` and `src/command-contract.ts`, and `tests/mirage-shell.test.ts`.
+Branch `claude/mirage-shell-probe-9bf31a`: `src/mirage-shell.ts`, a few lines in `src/drivers/claude-code.ts`, `src/drivers/types.ts`, `src/commands/launch.ts`, `src/command-contract.ts`, `src/state.ts`, `src/commands/session-ops.ts` and `src/daemon.ts`, and `tests/mirage-shell.test.ts`.
 
-- `launch claude --role reviewer --shell mirage` writes `.ahelpa/<id>/mirage-workspace.json` (hidden from the helper) and creates workspace `ahelpa-<id>`: the project read-only at its own path, the result directory and scratch writable, the tmp dir read-only for the task file, `/tmp` in RAM, the session's Claude settings, `turns.log` and common secret files (`.env`, `.env.*`, `*.pem`, `*.key`) hidden, `gh`, `curl` and `git commit` denied, Mirage's `git` registered.
+- `launch claude --role reviewer --shell mirage [--hide "<glob>[,<glob>...]"]` writes `.ahelpa/<id>/mirage-workspace.json` (hidden from the helper) and creates workspace `ahelpa-<id>`: the project read-only at its own path, the result directory and scratch writable, the tmp dir read-only for the task file, `/tmp` in RAM, the session's Claude settings, `turns.log` and common secret files (`.env`, `.env.*`, `*.pem`, `*.key`) hidden, `gh`, `curl` and `git commit` denied, Mirage's `git` registered.
+- `--hide` takes project-relative globs under the same rules as `--scope` (no absolute paths, `..`, braces, ...), adds them to the default list, and hides everything beneath a plain directory entry. It needs `--shell mirage`.
 - Claude starts with `CLAUDE_CODE_SHELL`, `MIRAGE_WORKSPACE` (and `MIRAGE_DAEMON_URL`/`PORT` when the host set them), `--tools Bash --strict-mcp-config`.
-- Refused for any other helper or role. A failed launch deletes the workspace. `resume` refuses a Mirage session rather than reopen it on the host shell.
+- The posture is the session row's `shell` column (`mirage` or null; added the same way as every other column, by `ALTER TABLE ... ADD COLUMN` when missing). `check` reports `shell`, `status` prints a `shell: mirage` line, and `resume` refuses a row with a shell rather than reopen it on the host shell.
+- The workspace is deleted when the session ends: a launch that fails, `kill` (once the row is dead), the daemon finding the terminal gone (Running or NeedsAttention settled dead, or a drain finishing), and `clean` for each row it removes. A delete never fails ahelpa's own cleanup: "already gone" is silent, anything else (daemon unreachable, `mirage` not on PATH, a 15 s timeout) is one line in `daemon.log`. The delete uses the deleting process's `MIRAGE_DAEMON_URL`/`PORT`, so a daemon started without them misses a Mirage daemon on a non-default port; `clean` from the host's shell then retries.
+- Refused for any other helper or role.
 - End to end (Sonnet, effort low): the reviewer found the planted bug, wrote `summary.md`, its append to the source file failed read-only, `wait` reported idle with no changed files, `turns.log` had both events.
 
-Not done: deleting the workspace on kill and settlement (it stays in the daemon until `mirage workspace delete ahelpa-<id>`); a host-given hide list; carrying the posture on the session row; Codex reviewers; docs and skill text.
+Not done: Codex reviewers; resume that rebuilds a workspace for the new session.
+
+## Merging into main: what else changes
+
+Every file below has uncommitted work in the owner's main checkout as of 2026-11-27, so the branch leaves them alone; edit them at merge time.
+
+- `docs/security.md`, "Permission Model": the paragraph that says there is no sandbox gains one exception, `--shell mirage` for Claude reviewers, with its limits (hooks run on the host; Mirage 0.1 on macOS has no FUSE and no host sandbox; the tool whitelist is what closes the file tools). "Practical Mitigations": add it beside `--safe` and `--worktree`.
+- `docs/usage.md`, "Launch a Helper": a `--shell mirage` / `--hide` subsection after the `--scope` one (install `mirage-ai`, start its daemon, what is mounted and hidden, no tests in the workspace, about 0.55 s per command). "Resume a Completed Helper": resume refuses it. "Reclaim Sessions": the workspace goes with kill and clean. Same three places in `docs/zh-CN/usage.md`.
+- `docs/zh-CN/security.md`: same as `docs/security.md`.
+- `README.md` line 151 (permissions paragraph) and `README.zh-CN.md`: one clause naming the restricted shell. The README's "not ... a sandbox" sentence stays true for every other launch.
+- `skill/SKILL.md` item 10 (permissions): one sentence on when a host should ask for `--shell mirage` (a reviewer that must not write, on a machine with Mirage). The `launch` usage line in the skill's command list gains the two flags.
+- `CONTEXT.md`: a glossary entry for the restricted shell next to **Scope (globs)**.
+- `docs/backends.md` and `docs/zh-CN/backends.md`: link this card. Mirage is neither a backend nor a peer runtime; the owner decides whether the registry gets a row for "below a driver".
+- `skill/references/profiles.md`: nothing, unless the reviewer profile should default to it.
 
 ## herdr
 
