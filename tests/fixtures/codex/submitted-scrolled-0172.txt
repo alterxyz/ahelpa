@@ -1,0 +1,24 @@
+  xxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxx/xxxxxxxxx/repo/.ahelpa/codex-eb0ff2d2367f
+  as your result directory. For any written result, create /private/tmp/xxxxxxx
+  xxx/-Users-xxxxxxx-xxxx-xxxxxx-me-xxxxxxxxxxxxxxxxxxxxxxxx-xxxxxxxxxxxxx
+  xxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxx/xxxxxxxxx/
+  repo/.ahelpa/codex-eb0ff2d2367f/summary.md and put supporting artifacts
+  under /private/tmp/xxxxxxxxxx/-Users-xxxxxxx-xxxx-xxxxxx-me-xxxxxxxxxxxxxxx
+  xxxxxxxxx-xxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/
+  xxxxxxxxxx/xxxxxxxxx/repo/.ahelpa/codex-eb0ff2d2367f/artifacts. When you are
+  finished, output [AHELPA:DONE] on its own line. If you are stuck and need
+  help, output [AHELPA:NEED_HELP] on its own line. Tags: see the end of the
+  task file.
+
+
+• 我先读取任务说明和仓库约定，再完成修改、验证并把结果写入指定目录。
+
+• Working (4s • esc to interrupt)
+
+
+› Ask Codex to do anything
+
+  GPT-6-Astra medium · /private/tmp/xxxxxxxxxx/-Users-xxxxxxx-xxxx-xxxxxx-me-
+  xxxxxxxxxxxxxxxxxxxxxxxx-xxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxx
+  xxxxxxxxxxxx/xxxxxxxxxx/xxxxxxxxx/repo · Please read and complete the task…
+  ← for agents · ? for shortcuts                       ⚠ 1 warning · f2 to view

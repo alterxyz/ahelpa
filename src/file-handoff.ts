@@ -6,6 +6,8 @@ import { defaultRuntimeLayout, RuntimeLayout } from "./runtime-layout";
 import type { TargetFingerprint } from "./evidence";
 
 export const TASK_INSTRUCTION_PREFIX = "Please read and complete the task described in";
+// The instruction's last sentence: what stays on a screen whose start of the instruction has scrolled away.
+export const TASK_INSTRUCTION_SUFFIX = "Tags: see the end of the task file.";
 export const ORIGINAL_ASK_UNAVAILABLE = "Original ask unavailable: the original ask predates ask.md and is unavailable to blind review.";
 
 export interface FileHandoffPlan {
@@ -194,7 +196,7 @@ export function buildTaskInstruction(paths: Pick<FileHandoffPlan, "taskFilePath"
     `For any written result, create ${paths.summaryPath} and put supporting artifacts under ${paths.artifactsDir}.`,
     `When you are finished, output ${SENTINEL.Done} on its own line.`,
     `If you are stuck and need help, output ${SENTINEL.NeedHelp} on its own line.`,
-    `Tags: see the end of the task file.`,
+    TASK_INSTRUCTION_SUFFIX,
   ].join(" ");
 }
 
