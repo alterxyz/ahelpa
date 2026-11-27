@@ -71,6 +71,9 @@ function hostHide(hide: string | undefined): string[] {
 // JSON is YAML, so `mirage workspace create` reads this file as is.
 export function mirageWorkspaceConfig(paths: MirageShellPaths): object {
   const taskDir = dirname(paths.taskFile);
+  // Common secret files (`**/` matches at least one directory, so the top level
+  // is listed too) and the host's --hide, relative to the project.
+  const projectHides = [...SECRET_GLOBS.flatMap((glob) => [glob, `**/${glob}`]), ...hostHide(paths.hide)];
   return {
     mounts: {
       "/tmp": { vfs: "ram", mode: "write" },
@@ -92,13 +95,15 @@ export function mirageWorkspaceConfig(paths: MirageShellPaths): object {
             // Other sessions' scratch and results; the shows below re-open this session's own.
             join(taskDir, "scratch"),
             join(paths.project, ".ahelpa"),
-            // Common secret files; `**/` matches at least one directory, so the top level is listed too.
-            ...SECRET_GLOBS.flatMap((glob) => [join(paths.project, glob), join(paths.project, "**", glob)]),
-            // Host-given (--hide).
-            ...hostHide(paths.hide).map((glob) => join(paths.project, glob)),
+            ...projectHides.map((glob) => join(paths.project, glob)),
+            // A show re-opens everything a shallower hide covers, so each pattern
+            // is anchored again at the result directory, where it ties the show
+            // and the hide wins.
+            // ponytail: a project-specific pattern (docs/*.txt) also hides its namesake inside the results.
+            ...projectHides.filter((glob) => /[*?[]/.test(glob)).flatMap((glob) => [join(paths.deliveryDir, glob), join(paths.deliveryDir, "**", glob)]),
           ],
           // A show deeper than every hide over it wins (Mirage's anchor-depth
-          // rule); the hidden names above sit inside the result directory, deeper still.
+          // rule): the literal hidden names above are deeper still and stay hidden.
           show: [paths.deliveryDir, paths.scratchDir],
         },
         // Every name here must be a command or subcommand Mirage has: an unknown

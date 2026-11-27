@@ -40,6 +40,8 @@ describe("--shell mirage", () => {
     // Other sessions' results and scratch are hidden; this session's are re-opened by shows.
     expect(hide).toEqual(expect.arrayContaining([join(project, ".ahelpa"), join(root, "tmp", "scratch")]));
     expect(config.profiles.reviewer.paths.show).toEqual([delivery, join(root, "tmp", "scratch", "s1")]);
+    // The show re-opens what a shallower pattern hides, so patterns are anchored again inside the results.
+    expect(hide).toEqual(expect.arrayContaining([join(delivery, "*.key"), join(delivery, "**", "**/.env")]));
     expect(config.profiles.reviewer.commands.gh).toBe("deny");
   });
 
