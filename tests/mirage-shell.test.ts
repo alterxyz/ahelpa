@@ -152,11 +152,14 @@ print(json.dumps([post_vfs({"result": "-----BEGIN OPENSSH PRIVATE KEY-----"})["k
         [join(project, "证件x.txt"), "read", "read"],
         [join(project, "normal", "readme.txt"), "read", "read"],
         [join(root, "elsewhere", "证件", "x"), "read", "read"],
+        // git show HEAD:证件/scan.txt reads the blob, not the path.
+        [join(project, ".git", "objects", "ab", "cdef"), "read", "read"],
+        [join(project, ".git", "objects", "ab"), "readdir", "read"],
       ];
       const run = Bun.spawnSync(["python3", "-I", "-c", script, JSON.stringify(cases)], { stdout: "pipe", stderr: "pipe" });
       expect(run.stderr.toString()).toBe("");
       const [pre, post] = run.stdout.toString().trim().split("\n").map((line) => JSON.parse(line));
-      expect(pre).toEqual(["allow", "allow", "deny", "deny", "deny", "deny", "allow", "allow", "allow", "allow"]);
+      expect(pre).toEqual(["allow", "allow", "deny", "deny", "deny", "deny", "allow", "allow", "allow", "allow", "deny", "allow"]);
       expect(post).toEqual(["deny", "deny", null]);
     });
   });
