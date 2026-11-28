@@ -62,3 +62,35 @@ describe("Codex 0.172 without scrollback", () => {
     expect(await driver.afterTaskSubmitted("s", runtime, { beforeOutput: composer })).toBe(false);
   });
 });
+
+describe("Codex 0.172 follow-up turns (task/send after resume or needs_attention)", () => {
+  const previous = "• Ran bun test\n  └ 12 pass\n• Explored\n  └ Read README.md\n";
+  const draft = fixture("pasted-draft-0172").replace("› [Pasted Content", `${previous}› [Pasted Content`);
+
+  test("a folded draft below the previous turn's work rows still gets its Enter", async () => {
+    const runtime = screens(draft, fixture("submitted-scrolled-0172"));
+    expect(await driver.afterTaskSubmitted("s", runtime, { beforeOutput: `${previous}${composer}` })).toBe(true);
+    expect(runtime.sent).toEqual([""]);
+  });
+
+  test("the same instruction re-sent counts once a live spinner follows its latest copy, though the count did not grow", async () => {
+    const tail = "  help, output [AHELPA:NEED_HELP] on its own line. Tags: see the end of the\n  task file.\n";
+    const before = `${tail}• [AHELPA:DONE]\n${composer}`;
+    const runtime = screens(fixture("submitted-scrolled-0172"), fixture("submitted-scrolled-0172"));
+    expect(await driver.afterTaskSubmitted("s", runtime, { beforeOutput: before })).toBe(true);
+  });
+
+  test("work rows above an unsent unfolded draft are not a new turn", async () => {
+    const tail = "  Tags: see the end of the task file.\n";
+    const unsent = `${tail}${previous}› Please read and complete the task described in /x. Tags: see the end of the task file.`;
+    const runtime = screens(unsent, unsent);
+    expect(await driver.afterTaskSubmitted("s", runtime, { beforeOutput: `${tail}${previous}${composer}` })).toBe(false);
+  });
+
+  test("a placeholder row above a later composer is history, not a draft", async () => {
+    const history = `› [Pasted Content 1200 chars]\n${previous}${composer}`;
+    const runtime = screens(history, history);
+    expect(await driver.afterTaskSubmitted("s", runtime, { beforeOutput: history })).toBe(false);
+    expect(runtime.sent).toEqual([]);
+  });
+});

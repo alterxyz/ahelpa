@@ -22,16 +22,22 @@ function codexPastedDraft(captureOutput: string): boolean {
 // What remains is the instruction's last sentence (wrapped anywhere) with the reply below it: a new turn when that
 // sentence shows more often than before the send and work follows its latest copy.
 const INSTRUCTION_SUFFIX = new RegExp(TASK_INSTRUCTION_SUFFIX.split(" ").map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+"), "g");
+// A follow-up to the same session sends the same instruction, and the new copy can push the old one off the pane, so
+// an unchanged count also counts when nothing was working before the send and a live spinner follows the latest copy.
 function codexSubmittedInstructionAnswered(beforeOutput: string, captureOutput: string): boolean {
   const before = [...beforeOutput.matchAll(INSTRUCTION_SUFFIX)].length;
   const current = [...captureOutput.matchAll(INSTRUCTION_SUFFIX)];
   const latest = current.at(-1);
-  return current.length > before && latest?.index !== undefined && codexHasStartedTask(captureOutput.slice(latest.index));
+  if (latest?.index === undefined) return false;
+  const below = captureOutput.slice(latest.index);
+  return (current.length > before && codexHasStartedTask(below))
+    || (!codexSpinnerVisible(beforeOutput) && codexSpinnerVisible(below));
 }
 
+// A folded draft as the latest "›" row is unsent whatever an earlier turn left on screen above it.
 function codexNeedsSubmitNudge(captureOutput: string): boolean {
-  return (isTaskInstructionEcho(captureOutput) || codexPastedDraft(captureOutput))
-    && !codexHasStartedTask(captureOutput);
+  return codexPastedDraft(captureOutput)
+    || (isTaskInstructionEcho(captureOutput) && !codexHasStartedTask(captureOutput));
 }
 
 function codexNeedsPromptNudge(captureOutput: string): boolean {
