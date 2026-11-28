@@ -76,3 +76,9 @@ describe("claude driver: a task whose ❯ row wrapped off the pane", () => {
     expect(await driver.afterTaskSubmitted("s", runtime, { beforeOutput: oldIdle })).toBe(false);
   });
 });
+
+test("work only below the latest ❯ row is not evidence for a copy above it", async () => {
+  const tail = "  help, output [AHELPA:NEED_HELP] on its own line. Tags: see the end of the\n  task file.\n";
+  const shown = `${tail}❯ \n⏺ Read\n✻ Wrangling… (2s · ↓ 17 tokens)`;
+  expect(await driver.afterTaskSubmitted("s", screen(shown), { beforeOutput: shown.slice(tail.length) })).toBe(false);
+});
