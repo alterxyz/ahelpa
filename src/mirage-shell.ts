@@ -64,13 +64,15 @@ def pre_vfs(ctx):
     path = ctx["path"]
     if not (path == PROJECT or path.startswith(PROJECT + "/")):
         return None
-    # The repository's objects hold every committed file's contents: git show HEAD:<path> would read a
-    # metadata-only file through .git/objects, a path no entry names. So git that reads objects fails here.
-    sensitive = path == PROJECT + "/.git" or path.startswith(PROJECT + "/.git/")
+    # A repository's objects hold every committed file's contents: git show HEAD:<path> would read a
+    # metadata-only file through .git/objects, a path no entry names. So every .git under the project
+    # (nested repositories too) gets the same rule, and git that reads objects fails here.
+    segments = path[len(PROJECT):].split("/")
+    sensitive = ".git" in segments
     if not sensitive:
         sensitive = any(path == p or path.startswith(p + "/") for p in PREFIXES)
     if not sensitive:
-        sensitive = any(s in NAMES for s in path[len(PROJECT):].split("/"))
+        sensitive = any(s in NAMES for s in segments)
     if not sensitive:
         return None
     call = ctx["call"]

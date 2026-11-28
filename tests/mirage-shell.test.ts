@@ -155,11 +155,13 @@ print(json.dumps([post_vfs({"result": "-----BEGIN OPENSSH PRIVATE KEY-----"})["k
         // git show HEAD:证件/scan.txt reads the blob, not the path.
         [join(project, ".git", "objects", "ab", "cdef"), "read", "read"],
         [join(project, ".git", "objects", "ab"), "readdir", "read"],
+        // A nested repository: git -C nested show HEAD:证件/x reads nested/.git, not the project's .git.
+        [join(project, "nested", ".git", "objects", "ab", "cdef"), "read", "read"],
       ];
       const run = Bun.spawnSync(["python3", "-I", "-c", script, JSON.stringify(cases)], { stdout: "pipe", stderr: "pipe" });
       expect(run.stderr.toString()).toBe("");
       const [pre, post] = run.stdout.toString().trim().split("\n").map((line) => JSON.parse(line));
-      expect(pre).toEqual(["allow", "allow", "deny", "deny", "deny", "deny", "allow", "allow", "allow", "allow", "deny", "allow"]);
+      expect(pre).toEqual(["allow", "allow", "deny", "deny", "deny", "deny", "allow", "allow", "allow", "allow", "deny", "allow", "deny"]);
       expect(post).toEqual(["deny", "deny", null]);
     });
   });
@@ -210,6 +212,20 @@ print(json.dumps([post_vfs({"result": "-----BEGIN OPENSSH PRIVATE KEY-----"})["k
       expect(() => createMirageWorkspace("s8", { project, deliveryDir: delivery, taskFile: join(root, "t", "task.md"), scratchDir: join(root, "t", "scratch", "s8"), metadataOnly: "证件" }))
         .toThrow(/needs a Mirage daemon with the monty runtime.*restart the daemon/);
       expect(readFileSync(calls, "utf8")).toContain("workspace delete ahelpa-s8");
+    });
+
+    test("both policy scripts are written beside the config, where the workspace config points", () => {
+      fakeMirage(0);
+      writeFileSync(join(bin, "mirage-bash"), "#!/bin/sh\nexit 0\n");
+      chmodSync(join(bin, "mirage-bash"), 0o755);
+      const delivery = join(project, ".ahelpa", "s7");
+      mkdirSync(delivery, { recursive: true });
+      createMirageWorkspace("s7", { project, deliveryDir: delivery, taskFile: join(root, "t", "task.md"), scratchDir: join(root, "t", "scratch", "s7"), metadataOnly: "证件" });
+      const config = JSON.parse(readFileSync(join(delivery, "mirage-workspace.json"), "utf8"));
+      for (const hook of ["pre_vfs", "post_vfs"]) {
+        const script = config.profiles.reviewer.policy[hook][0].script;
+        expect(readFileSync(script, "utf8")).toContain(`def ${hook}(ctx):`);
+      }
     });
 
     test("a workspace that will not go away is one daemon.log line, never an error; already gone is silent", () => {
