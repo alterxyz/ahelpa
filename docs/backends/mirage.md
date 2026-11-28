@@ -5,6 +5,7 @@ English only: a dated evidence record for agents, not a user guide. Principles a
 - **Evaluated:** 2026-11-27
 - **Class:** Not a helper backend and not a peer runtime. It sits **below an existing driver**, as the helper's shell, much as a gateway sits below a driver as its model. The registry has no row for this layer yet; adding one is the owner's call.
 - **Verdict:** **Prototype on a branch, not shipped.** `launch claude --role reviewer --shell mirage` works end to end (below). Shipping it changes what [security](../security.md) can promise and adds a third-party daemon to the launch path, so the owner decides.
+- **Stacked on it:** branch `mirage-metadata-only` adds `--metadata-only "<path>|**/<name>[,...]"`: Mirage policy scripts that keep names, sizes and dates of those paths visible and refuse their contents (and any read holding a private key). It needs a Mirage daemon with the monty runtime. Take this branch without it to get only `--shell mirage`.
 - **Version seen:** mirage-ai 0.1.0 (`uv tool install mirage-ai`), Claude Code 2.1.330, codex-cli 0.171.0, herdr 0.8.2; macOS, no FUSE driver.
 - **Re-evaluate when:** the owner wants a review-only posture that is a boundary rather than a convention; Mirage passes 0.2; or Claude Code gains a setting that sends its file tools through the configured shell.
 
