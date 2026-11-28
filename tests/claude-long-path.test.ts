@@ -39,9 +39,21 @@ describe("claude driver: a task whose ❯ row wrapped off the pane", () => {
     expect(await driver.afterTaskSubmitted("s", screen(idle), { beforeOutput: before })).toBe(false);
   });
 
-  test("a re-sent identical instruction counts once a live spinner follows its latest copy", async () => {
+  test("a re-sent identical instruction that pushed the old copy off is not confirmed by a spinner alone", async () => {
     const previous = submitted.replace(/^⏺ Read\n/m, "⏺ [AHELPA:DONE]\n").replace(/^✻ .*\n/m, "");
-    expect(await driver.afterTaskSubmitted("s", screen(submitted), { beforeOutput: previous })).toBe(true);
+    expect(await driver.afterTaskSubmitted("s", screen(submitted), { beforeOutput: previous })).toBe(false);
+  });
+
+  test("a composer hint or a safety-check dialog below the work does not hide a real submission", async () => {
+    const hint = submitted.replace(/^❯[^\S\n]*$/m, "❯ Try asking about this codebase");
+    expect(await driver.afterTaskSubmitted("s", screen(hint), { beforeOutput: before })).toBe(true);
+    const dialog = submitted.replace(/^❯[^\S\n]*$/m, " ⚠ Claude Code will automatically deny this request in 0:30\n   ❯ 1. Yes\n     2. No");
+    expect(await driver.afterTaskSubmitted("s", screen(dialog), { beforeOutput: before })).toBe(true);
+  });
+
+  test("the instruction still in the composer as a draft is not a new turn, whatever is working above", async () => {
+    const draft = submitted.replace(/^❯[^\S\n]*$/m, "❯ Please read and complete the task described in /x. Tags: see the end of the task file.");
+    expect(await driver.afterTaskSubmitted("s", screen(draft), { beforeOutput: before.replace(/Tags: see[\s\S]*$/, "") })).toBe(false);
   });
 
   test("a startup ⏺ notice before the send does not count as work in progress", async () => {

@@ -59,17 +59,14 @@ function claudeIsWorking(captureOutput: string): boolean {
     || /^\s*[·●]\s+\S.*…\s+\(/mu.test(captureOutput);
 }
 
-// A live spinner row with its timer ("✻ Wrangling… (2s"), not a ⏺ row: startup notices are ⏺ rows too.
-function claudeSpinnerVisible(captureOutput: string): boolean {
-  return /^\s*[✢✽✶✻✳·●]\s+\S.*…\s+\(/mu.test(captureOutput);
-}
-
 // In tmux the pane keeps no scrollback, and a task instruction with a long project path wraps past the pane's
 // height, so its "❯" row is gone as soon as it is submitted. What remains is the instruction's last sentence
-// (wrapped anywhere, mid-word too) with the reply below it. It counts as a new turn only when the composer below is
-// empty (a draft there means nothing was sent) and the work sits between that sentence and the composer: when the
-// sentence shows more often than before the send, or, for a re-sent identical instruction whose new copy pushed the
-// old one off, when no spinner was live before the send and one is live there now.
+// (wrapped anywhere, mid-word too) with the reply below it: a new turn when that sentence shows more often than
+// before the send and work sits between its latest copy and the latest column-0 "❯" row (the composer, or a
+// dialog's option; the bottom of the pane when neither is drawn). A copy at or below that row is an unsent draft.
+// ponytail: a re-sent identical instruction whose new copy pushed the old one off keeps the count equal and is not
+// confirmed here (as before this fallback existed): a spinner alone cannot tell it from Claude's own background
+// work above a message still in the composer.
 const INSTRUCTION_SUFFIX = new RegExp([...TASK_INSTRUCTION_SUFFIX]
   .map((char) => char === " " ? "\\s+" : char.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
   .join("(?:\\n[^\\S\\n]*)?"), "g");
@@ -77,12 +74,9 @@ function claudeSubmittedInstructionAnswered(beforeOutput: string, captureOutput:
   const before = [...beforeOutput.matchAll(INSTRUCTION_SUFFIX)].length;
   const current = [...captureOutput.matchAll(INSTRUCTION_SUFFIX)];
   const latest = current.at(-1);
-  const composer = userTurnMatches(captureOutput).at(-1);
-  if (latest?.index === undefined || composer?.index === undefined || composer.index < latest.index) return false;
-  if (composer[0].replace(/^❯/u, "").trim()) return false;
-  const turn = captureOutput.slice(latest.index, composer.index);
-  return (current.length > before && claudeIsWorking(turn))
-    || (!claudeSpinnerVisible(beforeOutput) && claudeSpinnerVisible(turn));
+  if (latest?.index === undefined || current.length <= before) return false;
+  const boundary = userTurnMatches(captureOutput).at(-1)?.index ?? captureOutput.length;
+  return boundary > latest.index && claudeIsWorking(captureOutput.slice(latest.index, boundary));
 }
 
 // Claude's safety-check dialog appears even in bypass mode and is live work:
