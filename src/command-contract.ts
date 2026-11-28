@@ -150,7 +150,7 @@ export const COMMAND_CONTRACTS: CommandContract[] = [
   },
   {
     name: "launch",
-    usage: "launch <name> (--task \"...\" | --file <path>) [--role worker|advisor|reviewer] [--label \"...\"] [--project <path>] [--parent <id>] [--job <id>] [--safe] [--model <model>] [--effort <level>] [--check \"<cmd>\"] [--scope \"<glob>[,<glob>...]\"] [--after <id>] [--unblind] [--worktree] [--shell mirage [--hide \"<glob>[,<glob>...]\"] [--metadata-only \"<path>[,<path>...]\"]]",
+    usage: "launch <name> (--task \"...\" | --file <path>) [--role worker|advisor|reviewer] [--label \"...\"] [--project <path>] [--parent <id>] [--job <id>] [--safe] [--model <model>] [--effort <level>] [--check \"<cmd>\"] [--scope \"<glob>[,<glob>...]\"] [--after <id>] [--unblind] [--worktree] [--shell mirage [--hide \"<glob>[,<glob>...]\"] [--metadata-only \"<path>|**/<name>[,...]\"]]",
     description: "Launch a helper agent",
     minPositionals: 1,
     flags: {

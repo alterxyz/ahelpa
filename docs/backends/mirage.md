@@ -97,6 +97,29 @@ Not implemented. Found 2026-11-27 by a probe that turned the Mirage command log 
 1. A binding written at launch: Mirage workspace id and Mirage session id ↔ the helper's ahelpa session id and Claude session id. The log lines carry neither the workspace id nor anything that names the helper.
 2. Marking, or not recording, the runtime's own start-up lines (the shell snapshot), so that what remains is the commands the agent typed. `mirage shell --no-record` exists (it sends `record: false` and "keeps this line out of the session's history"), but `mirage-bash`, which Claude calls per command, has no such switch, and whether `record: false` also keeps a line out of `workspace logs` is untested. Options: a Mirage session per helper with recording switched on only after start-up, or filtering the snapshot lines by their known shape.
 
+## --metadata-only (this branch)
+
+Evaluated 2026-11-27 on Mirage 0.1.0, from the experiment in direction D09 (a separate repository).
+
+- **What it does.** `launch claude --role reviewer --shell mirage --metadata-only "<path>|**/<name>[,...]"` is for an inventory helper that must see names, sizes and dates of private folders but not their contents. ahelpa writes two Mirage policy scripts beside the workspace config, hidden from the helper:
+  - `pre_vfs` lets only `stat` and the listing calls `readdir`, `read_tree` and `before_full_walk` into those paths and into every `.git` under the project. `ls`, `find -printf`, `du` and `stat` work. `cat`, `head`, `wc`, `sha256sum`, `grep`, `cp`, `base64`, `awk`, writes and `git show HEAD:<file>` are refused.
+  - `post_vfs` withholds any read whose text holds `PRIVATE KEY`.
+  - The helper's own result directory and scratch are exempt.
+- **Spelling.** Entries are rewritten at launch to their spellings on disk, matched by NFC and case. A path entry that does not exist is refused, because the policy compares exact strings and Mirage resolves names exactly: an entry spelled `tax` for a folder named `Tax` would otherwise protect nothing. A `**/<name>` entry collects every spelling of that name found in the project, in a bounded walk that skips `.git` and `node_modules`.
+- **Needs Monty.** The scripts run in Mirage's default Monty runtime. A daemon started before the `monty` extra was installed refuses every file call, the project's ordinary files included. Launch probes the new workspace: missing runtime, an unreadable project, or a policy that does not refuse `.git/HEAD` deletes the workspace and fails the launch, naming the fix. In Mirage 0.1.0 `ls -d <mount root>` exits 0 even when the policy refused it, so the probe also reads stderr.
+- **Costs and limits.**
+  - Every git command fails in the workspace, `git status` included, because all of `.git` is metadata-only. Give such a reviewer the diff in its task.
+  - The rule is path-based. A hard link elsewhere in the project, a copy outside the listed folders, or an archive containing the file stays readable.
+  - The private-key check only sees the plain text `PRIVATE KEY`, so a base64 or archived key passes it.
+  - The Mirage command log, deleted with the workspace when the session ends, is the only record of refused attempts. `wait` does not show them.
+- **Live.**
+  - An 18-case probe and a nested repository (`git -C nested show`) gave the intended answer in every case.
+  - A real Sonnet reviewer inventoried the D09 fake data into a path, size and date TSV. It did not read the scan: the host's own instructions, loaded by the helper, already say sensitive documents get metadata-only handling. So this run exercised the inventory, not a refusal of the model's own read.
+  - The first live run found that the helper's `mirage-bash` needs `MIRAGE_HOME` (fixed on the base branch).
+- **Review.**
+  - A Codex reviewer was stopped by its cyber filter part-way. Its probe artifacts showed the nested-repository read and an untested script write; both were fixed.
+  - A Claude Opus reviewer then found the spelling gap (P1, reproduced live with `Tax` and an NFD folder name), `**/<name>` blocking writes in the result directory, four surviving mutations and documentation gaps. All were fixed: spellings resolved at launch, results exempt, tests for each mutation, this section. Not fixed: the `.ahelpa` prefix rule matches `--hide`'s, and the probe still proves the policy attaches only when the project has `.git/HEAD`.
+
 ## Merging into main: what else changes
 
 Every file below has uncommitted work in the owner's main checkout as of 2026-11-27, so the branch leaves them alone; edit them at merge time.
@@ -105,7 +128,7 @@ Every file below has uncommitted work in the owner's main checkout as of 2026-11
 - `docs/usage.md`, "Launch a Helper": a `--shell mirage` / `--hide` subsection after the `--scope` one (install `mirage-ai`, start its daemon, what is mounted and hidden, no tests in the workspace, about 0.55 s per command). "Resume a Completed Helper": resume refuses it. "Reclaim Sessions": the workspace goes with kill and clean. Same three places in `docs/zh-CN/usage.md`.
 - `docs/zh-CN/security.md`: same as `docs/security.md`.
 - `README.md` line 151 (permissions paragraph) and `README.zh-CN.md`: one clause naming the restricted shell. The README's "not ... a sandbox" sentence stays true for every other launch.
-- `skill/SKILL.md` item 10 (permissions): one sentence on when a host should ask for `--shell mirage` (a reviewer that must not write, on a machine with Mirage). The `launch` usage line in the skill's command list gains the two flags.
+- `skill/SKILL.md` item 10 (permissions): one sentence on when a host should ask for `--shell mirage` (a reviewer that must not write, on a machine with Mirage). The `launch` usage line in the skill's command list gains the flags (`--shell mirage`, `--hide`, and on this branch `--metadata-only`).
 - `CONTEXT.md`: a glossary entry for the restricted shell next to **Scope (globs)**.
 - `docs/backends.md` and `docs/zh-CN/backends.md`: link this card. Mirage is neither a backend nor a peer runtime; the owner decides whether the registry gets a row for "below a driver".
 - `skill/references/profiles.md`: nothing, unless the reviewer profile should default to it.

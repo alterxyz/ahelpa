@@ -5,7 +5,7 @@ import { join } from "path";
 import { planLaunch, resume } from "../src/commands/launch";
 import { check, clean } from "../src/commands/session-ops";
 import { claudeCodeDriver } from "../src/drivers/claude-code";
-import { createMirageWorkspace, deleteMirageWorkspace, metadataOnlyScript, mirageShellEnv, mirageWorkspaceConfig, NO_PRIVATE_KEYS, parseHide, parseMetadataOnly } from "../src/mirage-shell";
+import { createMirageWorkspace, deleteMirageWorkspace, metadataOnlyScript, mirageShellEnv, mirageWorkspaceConfig, NO_PRIVATE_KEYS, parseHide, parseMetadataOnly, resolveMetadataOnly } from "../src/mirage-shell";
 import { defaultRuntimeLayout } from "../src/runtime-layout";
 import { StateDB } from "../src/state";
 import { Tmux } from "../src/tmux";
@@ -135,7 +135,8 @@ describe("--shell mirage", () => {
 
     // The scripts run in Mirage's Monty; here the same Python checks what they decide.
     test.skipIf(!Bun.which("python3"))("the scripts let names, sizes and dates through and refuse contents and private keys", () => {
-      const script = `${metadataOnlyScript(project, "证件,**/税务")}\n${NO_PRIVATE_KEYS}
+      const delivery = join(project, ".ahelpa", "s1");
+      const script = `${metadataOnlyScript(project, { prefixes: [join(project, "证件")], names: ["税务", "artifacts"] }, [delivery, join(root, "t", "scratch", "s1")])}\n${NO_PRIVATE_KEYS}
 import json, sys
 cases = json.loads(sys.argv[1])
 print(json.dumps([("deny" if (pre_vfs({"path": p, "call": {"name": n, "effect": e}}) or {}).get("kind") == "deny" else "allow") for p, n, e in cases]))
@@ -157,13 +158,39 @@ print(json.dumps([post_vfs({"result": "-----BEGIN OPENSSH PRIVATE KEY-----"})["k
         [join(project, ".git", "objects", "ab"), "readdir", "read"],
         // A nested repository: git -C nested show HEAD:证件/x reads nested/.git, not the project's .git.
         [join(project, "nested", ".git", "objects", "ab", "cdef"), "read", "read"],
+        // find and du walk with read_tree, and walks start with before_full_walk.
+        [join(project, "证件"), "read_tree", "read"],
+        [join(project, "a", "税务"), "before_full_walk", "read"],
+        // The helper's own results are exempt, even under a listed name (**/artifacts).
+        [join(delivery, "artifacts", "log.txt"), "write", "write"],
+        // Outside the project: the early return, not a slice of another path, decides.
+        [`${project.slice(0, -1)}X/税务/a`, "read", "read"],
       ];
       const run = Bun.spawnSync(["python3", "-I", "-c", script, JSON.stringify(cases)], { stdout: "pipe", stderr: "pipe" });
       expect(run.stderr.toString()).toBe("");
       const [pre, post] = run.stdout.toString().trim().split("\n").map((line) => JSON.parse(line));
-      expect(pre).toEqual(["allow", "allow", "deny", "deny", "deny", "deny", "allow", "allow", "allow", "allow", "deny", "allow", "deny"]);
+      expect(pre).toEqual(["allow", "allow", "deny", "deny", "deny", "deny", "allow", "allow", "allow", "allow", "deny", "allow", "deny", "allow", "allow", "allow", "allow"]);
       expect(post).toEqual(["deny", "deny", null]);
     });
+  });
+
+  test("entries are rewritten to their spellings on disk; a missing entry is refused", () => {
+    mkdirSync(join(project, "Tax"));
+    const nfd = "Re\u0301sume\u0301";
+    mkdirSync(join(project, "docs", nfd), { recursive: true });
+    mkdirSync(join(project, "a", "TAX"), { recursive: true });
+    const resolved = resolveMetadataOnly(project, parseMetadataOnly(`tax,docs/${nfd.normalize("NFC")},**/tax`));
+    // A case-insensitive volume lists one of Tax/TAX at the top; either way the on-disk names are what count.
+    expect(resolved.prefixes).toEqual(expect.arrayContaining([join(project, "Tax"), join(project, "docs", nfd)]));
+    expect(resolved.names).toEqual(expect.arrayContaining(["tax", "Tax", "TAX"]));
+    expect(() => resolveMetadataOnly(project, "does-not-exist")).toThrow(/does not exist/);
+  });
+
+  test.skipIf(!Bun.which("python3"))("a project path that itself contains a listed name is not itself metadata-only", () => {
+    const inside = "/w/税务/repo";
+    const script = `${metadataOnlyScript(inside, { prefixes: [], names: ["税务"] }, [])}
+print((pre_vfs({"path": "/w/税务/repo/src/a.ts", "call": {"name": "read", "effect": "read"}}) or {}).get("kind"))`;
+    expect(Bun.spawnSync(["python3", "-I", "-c", script], { stdout: "pipe" }).stdout.toString().trim()).toBe("None");
   });
 
   describe("workspace cleanup", () => {
@@ -209,12 +236,42 @@ print(json.dumps([post_vfs({"result": "-----BEGIN OPENSSH PRIVATE KEY-----"})["k
       chmodSync(join(bin, "mirage-bash"), 0o755);
       const delivery = join(project, ".ahelpa", "s8");
       mkdirSync(delivery, { recursive: true });
+      mkdirSync(join(project, "证件"), { recursive: true });
       expect(() => createMirageWorkspace("s8", { project, deliveryDir: delivery, taskFile: join(root, "t", "task.md"), scratchDir: join(root, "t", "scratch", "s8"), metadataOnly: "证件" }))
         .toThrow(/needs a Mirage daemon with the monty runtime.*restart the daemon/);
       expect(readFileSync(calls, "utf8")).toContain("workspace delete ahelpa-s8");
     });
 
+    const fakeMirageBash = (body: string) => {
+      writeFileSync(join(bin, "mirage-bash"), `#!/bin/sh\n${body}\n`);
+      chmodSync(join(bin, "mirage-bash"), 0o755);
+    };
+    const metadataLaunch = (id: string) => {
+      const delivery = join(project, ".ahelpa", id);
+      mkdirSync(delivery, { recursive: true });
+      mkdirSync(join(project, "证件"), { recursive: true });
+      return () => createMirageWorkspace(id, { project, deliveryDir: delivery, taskFile: join(root, "t", "task.md"), scratchDir: join(root, "t", "scratch", id), metadataOnly: "证件" });
+    };
+
+    test("a probe that cannot read the project fails the launch, and the workspace goes", () => {
+      fakeMirage(0);
+      fakeMirageBash('echo "boom" >&2; exit 1');
+      expect(metadataLaunch("s6")).toThrow(/could not read the project: boom/);
+      expect(readFileSync(calls, "utf8")).toContain("workspace delete ahelpa-s6");
+    });
+
+    test("a policy that does not refuse a read of .git fails the launch", () => {
+      fakeMirage(0);
+      mkdirSync(join(project, ".git"), { recursive: true });
+      writeFileSync(join(project, ".git", "HEAD"), "ref: refs/heads/main\n");
+      fakeMirageBash("exit 0");
+      expect(metadataLaunch("s5")).toThrow(/policy did not refuse/);
+      fakeMirageBash('case "$2" in cat*) echo "policy denied: metadata only (ahelpa --metadata-only)" >&2; exit 1;; esac; exit 0');
+      expect(metadataLaunch("s4")).not.toThrow();
+    });
+
     test("both policy scripts are written beside the config, where the workspace config points", () => {
+      mkdirSync(join(project, "证件"), { recursive: true });
       fakeMirage(0);
       writeFileSync(join(bin, "mirage-bash"), "#!/bin/sh\nexit 0\n");
       chmodSync(join(bin, "mirage-bash"), 0o755);
