@@ -121,3 +121,9 @@ describe("Codex 0.172 turn evidence is bounded by the latest › row", () => {
     expect(await driver.afterTaskSubmitted("s", screens(midWord, midWord), { beforeOutput: composer })).toBe(true);
   });
 });
+
+test("work only below the latest › row is not evidence for a copy above it", async () => {
+  const tail = "  help, output [AHELPA:NEED_HELP] on its own line. Tags: see the end of the\n  task file.\n";
+  const shown = `${tail}› Ask Codex to do anything\n• Ran bun test\n• Working (1s • esc to interrupt)`;
+  expect(await driver.afterTaskSubmitted("s", screens(shown, shown), { beforeOutput: shown.slice(tail.length) })).toBe(false);
+});
