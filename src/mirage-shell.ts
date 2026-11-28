@@ -170,11 +170,12 @@ export function releaseMirageWorkspace(session: Pick<SessionRecord, "id" | "shel
   if (session.shell === "mirage") deleteMirageWorkspace(session.id);
 }
 
-// Environment for the Claude process. The daemon address goes along when the
-// host set one, since mirage-bash runs per command inside Claude.
+// Environment for the Claude process. The daemon's home and address go along
+// when the host set them, since mirage-bash runs per command inside Claude.
 export function mirageShellEnv(workspace: string, shell: string, env: Record<string, string | undefined> = process.env): string {
   const pairs: Array<[string, string]> = [["CLAUDE_CODE_SHELL", shell], ["MIRAGE_WORKSPACE", workspace]];
-  for (const name of ["MIRAGE_DAEMON_URL", "MIRAGE_DAEMON_PORT"]) {
+  // MIRAGE_HOME holds the daemon's login: without it, a daemon started under another home answers 401.
+  for (const name of ["MIRAGE_HOME", "MIRAGE_DAEMON_URL", "MIRAGE_DAEMON_PORT"]) {
     const value = env[name];
     if (value) pairs.push([name, value]);
   }

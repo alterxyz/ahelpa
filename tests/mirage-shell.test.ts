@@ -52,9 +52,11 @@ describe("--shell mirage", () => {
     expect(claudeCodeDriver.buildLaunchCommand({ cwd: project })).not.toContain("CLAUDE_CODE_SHELL");
   });
 
-  test("the daemon address goes along only when set", () => {
+  test("the daemon home and address go along only when set", () => {
     expect(mirageShellEnv("w", "/s", {})).toBe("CLAUDE_CODE_SHELL='/s' MIRAGE_WORKSPACE='w'");
     expect(mirageShellEnv("w", "/s", { MIRAGE_DAEMON_URL: "http://127.0.0.1:8766" })).toContain("MIRAGE_DAEMON_URL='http://127.0.0.1:8766'");
+    // A daemon under its own MIRAGE_HOME refuses (401) a client that reads the default home's login.
+    expect(mirageShellEnv("w", "/s", { MIRAGE_HOME: "/x/mh" })).toContain("MIRAGE_HOME='/x/mh'");
   });
 
   test("only a claude reviewer may ask for it", () => {
