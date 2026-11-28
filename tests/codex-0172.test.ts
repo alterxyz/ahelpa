@@ -73,11 +73,11 @@ describe("Codex 0.172 follow-up turns (task/send after resume or needs_attention
     expect(runtime.sent).toEqual([""]);
   });
 
-  test("the same instruction re-sent counts once a live spinner follows its latest copy, though the count did not grow", async () => {
+  test("a re-sent identical instruction that pushed the old copy off is not confirmed by a spinner alone", async () => {
     const tail = "  help, output [AHELPA:NEED_HELP] on its own line. Tags: see the end of the\n  task file.\n";
     const before = `${tail}• [AHELPA:DONE]\n${composer}`;
     const runtime = screens(fixture("submitted-scrolled-0172"), fixture("submitted-scrolled-0172"));
-    expect(await driver.afterTaskSubmitted("s", runtime, { beforeOutput: before })).toBe(true);
+    expect(await driver.afterTaskSubmitted("s", runtime, { beforeOutput: before })).toBe(false);
   });
 
   test("work rows above an unsent unfolded draft are not a new turn", async () => {
@@ -92,5 +92,32 @@ describe("Codex 0.172 follow-up turns (task/send after resume or needs_attention
     const runtime = screens(history, history);
     expect(await driver.afterTaskSubmitted("s", runtime, { beforeOutput: history })).toBe(false);
     expect(runtime.sent).toEqual([]);
+  });
+});
+
+describe("Codex 0.172 turn evidence is bounded by the latest › row", () => {
+  const submitted = fixture("submitted-scrolled-0172");
+
+  test("the composer's placeholder (its hint) below the work does not hide a real submission", async () => {
+    expect(submitted).toMatch(/^› Ask Codex to do anything$/m);
+    expect(await driver.afterTaskSubmitted("s", screens(submitted, submitted), { beforeOutput: composer })).toBe(true);
+  });
+
+  test("an approval dialog in place of the composer does not hide a real submission", async () => {
+    const dialog = submitted.replace(/^› Ask Codex to do anything$/m, "  Would you like to run the following command?\n› 1. Yes, proceed\n  2. No, and tell Codex what to do differently");
+    expect(dialog).not.toBe(submitted);
+    expect(await driver.afterTaskSubmitted("s", screens(dialog, dialog), { beforeOutput: composer })).toBe(true);
+  });
+
+  test("the instruction still in the composer as a draft is not a new turn, whatever is working above", async () => {
+    const draft = submitted.replace(/^› Ask Codex to do anything$/m, "› Please read and complete the task described in /x. Tags: see the end of the task file.");
+    const runtime = screens(draft, draft);
+    expect(await driver.afterTaskSubmitted("s", runtime, { beforeOutput: composer })).toBe(false);
+  });
+
+  test("the sentence wrapped mid-word still counts", async () => {
+    const midWord = submitted.replace(/Tags: see the end of the\n  task file\./, "Tags: see the end of the ta\n  sk file.");
+    expect(midWord).not.toBe(submitted);
+    expect(await driver.afterTaskSubmitted("s", screens(midWord, midWord), { beforeOutput: composer })).toBe(true);
   });
 });
