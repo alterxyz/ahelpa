@@ -53,12 +53,14 @@ describe("tmuxClientEnv", () => {
 
 test("Tmux.create keeps host identity out of an isolated server's global environment", async () => {
   const scratch = mkdtempSync(join(realpathSync(tmpdir()), "tmux-env-"));
-  // A label, not a socket under the scratch dir: a long TMPDIR would pass the ~104-byte Unix socket path limit.
-  const label = `ahelpa-tmux-env-${process.pid}-${Date.now()}`;
+  // The socket alone goes under /tmp: under a long TMPDIR its path would pass the ~104-byte Unix socket limit.
+  // An absolute -S path, unlike a -L label, does not depend on TMUX_TMPDIR, which the child is given a fake value of.
+  const socketDir = mkdtempSync("/tmp/ahelpa-tmux-");
+  const socket = join(socketDir, "s");
   const tmux = Bun.which("tmux")!;
   try {
     writeFileSync(join(scratch, "tmux"),
-      `#!/bin/sh\nexec ${shellEscape(tmux)} -f /dev/null -L ${shellEscape(label)} "$@"\n`,
+      `#!/bin/sh\nexec ${shellEscape(tmux)} -f /dev/null -S ${shellEscape(socket)} "$@"\n`,
       { mode: 0o755 });
     const source = new URL("../src/tmux.ts", import.meta.url).pathname;
     const probe = join(scratch, "probe.ts");
@@ -79,7 +81,7 @@ test("Tmux.create keeps host identity out of an isolated server's global environ
       stdout: "pipe", stderr: "pipe",
     });
     expect(await child.exited).toBe(0);
-    const result = Bun.spawnSync([tmux, "-L", label, "show-environment", "-g"], {
+    const result = Bun.spawnSync([tmux, "-S", socket, "show-environment", "-g"], {
       stdout: "pipe", stderr: "pipe",
     });
     expect(result.exitCode).toBe(0);
@@ -88,10 +90,8 @@ test("Tmux.create keeps host identity out of an isolated server's global environ
     for (const name of removedNames) expect(names).not.toContain(name);
     expect(lines).toContain("ANTHROPIC_BASE_URL=https://fake-kept.invalid");
   } finally {
-    const socketPath = Bun.spawnSync([tmux, "-L", label, "display-message", "-p", "#{socket_path}"], { stdout: "pipe", stderr: "ignore" }).stdout.toString().trim();
-    Bun.spawnSync([tmux, "-L", label, "kill-server"], { stdout: "ignore", stderr: "ignore" });
-    // kill-server can leave the socket file behind in tmux's shared directory.
-    if (socketPath.endsWith(label)) rmSync(socketPath, { force: true });
+    Bun.spawnSync([tmux, "-S", socket, "kill-server"], { stdout: "ignore", stderr: "ignore" });
     rmSync(scratch, { recursive: true, force: true });
+    rmSync(socketDir, { recursive: true, force: true });
   }
 });

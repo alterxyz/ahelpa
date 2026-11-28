@@ -49,4 +49,18 @@ describe("claude driver: a task whose ❯ row wrapped off the pane", () => {
     const runtime = screen(before);
     expect(await driver.afterTaskSubmitted("s", runtime, { beforeOutput: before })).toBe(false);
   });
+
+  test("the sentence wrapped mid-word still counts", async () => {
+    const midWord = submitted.replace(/Tags: see the end of the\n  task file\./, "Tags: see the end of the ta\n  sk file.");
+    expect(midWord).not.toBe(submitted);
+    expect(await driver.afterTaskSubmitted("s", screen(midWord), { beforeOutput: before })).toBe(true);
+  });
+
+  test("an old turn's spinner above a follow-up still in the composer is not a new turn", async () => {
+    const oldIdle = submitted.replace(/^✻ .*\n/m, "");
+    const unsent = submitted.replace(/^❯[^\S\n]*$/m, "❯ continue with the next task");
+    expect(unsent).not.toBe(submitted);
+    const runtime = screen(unsent);
+    expect(await driver.afterTaskSubmitted("s", runtime, { beforeOutput: oldIdle })).toBe(false);
+  });
 });
