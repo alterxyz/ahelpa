@@ -1,0 +1,24 @@
+  result, create /private/tmp/xxxxxxxxxx/-Users-xxxxxxx-xxxx-xxxxxx-me-xxxxxxxx
+  xxxxxxxxxxxxxxxx-xxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  xxxxxxxxxxxxx/d14/a-very-long-directory-name-to-make-the-project-path-wrap-se
+  veral-times-on-an-eighty-column-pane/and-even-longer-nested-folder-for-the-cl
+  aude-driver-test/repo/.ahelpa/claude-xxxxxxxxxxxx/summary.md and put
+  supporting a
+  rtifacts under /private/tmp/xxxxxxxxxx/-Users-xxxxxxx-xxxx-xxxxxx-me-xxxxxxxx
+  xxxxxxxxxxxxxxxx-xxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  xxxxxxxxxxxxx/d14/a-very-long-directory-name-to-make-the-project-path-wrap-se
+  veral-times-on-an-eighty-column-pane/and-even-longer-nested-folder-for-the-cl
+  aude-driver-test/repo/.ahelpa/claude-xxxxxxxxxxxx/artifacts. When you are
+  finished, output [AHELPA:DONE] on its own line. If you are stuck and need
+  help, output [AHELPA:NEED_HELP] on its own line. Tags: see the end of the
+  task file.
+
+⏺ Read
+
+✻ Wrangling… (2s · ↓ 17 tokens)
+                                                               ○ low · /effort
+────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────
+   Sonnet 5.5·low │ — ctx │ master
+  ⏵⏵ bypass permissions on · 1 monitor · esc to interrupt · ← for agents · ↓ …
