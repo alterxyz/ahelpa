@@ -227,10 +227,12 @@ function assertPolicyRuntime(sessionId: string, project: string): void {
   const probe = Bun.spawnSync([mirageBashPath(), "-c", `ls -d ${shellEscape(project)}`], {
     env: { ...process.env, MIRAGE_WORKSPACE: mirageWorkspaceId(sessionId) }, stdin: "ignore", stdout: "ignore", stderr: "pipe", timeout: 30_000,
   });
-  if (probe.exitCode === 0) return;
-  deleteMirageWorkspace(sessionId);
+  // Not the exit code alone: Mirage 0.1.0's `ls -d` of a mount root exits 0 even when the policy refused it.
   const stderr = probe.stderr.toString().trim();
-  if (/policy names runtime/.test(stderr)) {
+  const noRuntime = /policy names runtime/.test(stderr);
+  if (probe.exitCode === 0 && !noRuntime) return;
+  deleteMirageWorkspace(sessionId);
+  if (noRuntime) {
     throw new Error("--metadata-only needs a Mirage daemon with the monty runtime: install mirage-ai[monty] (uv tool install 'mirage-ai[monty]'), then restart the daemon (mirage daemon restart) so it loads it");
   }
   throw new Error(`--metadata-only: the workspace could not read the project: ${stderr || `exit ${probe.exitCode}`}`);

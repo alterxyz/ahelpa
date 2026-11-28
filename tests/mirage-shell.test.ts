@@ -198,9 +198,9 @@ print(json.dumps([post_vfs({"result": "-----BEGIN OPENSSH PRIVATE KEY-----"})["k
       expect(readFileSync(calls, "utf8")).toContain("workspace delete ahelpa-s9");
     });
 
-    test("a daemon without the monty runtime fails the launch with what to do, and the workspace goes", () => {
+    test("a daemon without the monty runtime fails the launch with what to do, and the workspace goes (even on exit 0, as Mirage 0.1.0 can)", () => {
       fakeMirage(0);
-      writeFileSync(join(bin, "mirage-bash"), `#!/bin/sh\necho "policy denied: profile 'reviewer' policy names runtime 'monty': the monty runtime needs the 'monty' extra" >&2\nexit 1\n`);
+      writeFileSync(join(bin, "mirage-bash"), `#!/bin/sh\necho "policy denied: profile 'reviewer' policy names runtime 'monty': the monty runtime needs the 'monty' extra" >&2\nexit 0\n`);
       chmodSync(join(bin, "mirage-bash"), 0o755);
       const delivery = join(project, ".ahelpa", "s8");
       mkdirSync(delivery, { recursive: true });
