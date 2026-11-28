@@ -150,7 +150,7 @@ export const COMMAND_CONTRACTS: CommandContract[] = [
   },
   {
     name: "launch",
-    usage: "launch <name> (--task \"...\" | --file <path>) [--role worker|advisor|reviewer] [--label \"...\"] [--project <path>] [--parent <id>] [--job <id>] [--safe] [--model <model>] [--effort <level>] [--check \"<cmd>\"] [--scope \"<glob>[,<glob>...]\"] [--after <id>] [--unblind] [--worktree] [--shell mirage [--hide \"<glob>[,<glob>...]\"]]",
+    usage: "launch <name> (--task \"...\" | --file <path>) [--role worker|advisor|reviewer] [--label \"...\"] [--project <path>] [--parent <id>] [--job <id>] [--safe] [--model <model>] [--effort <level>] [--check \"<cmd>\"] [--scope \"<glob>[,<glob>...]\"] [--after <id>] [--unblind] [--worktree] [--shell mirage [--hide \"<glob>[,<glob>...]\"] [--metadata-only \"<path>[,<path>...]\"]]",
     description: "Launch a helper agent",
     minPositionals: 1,
     flags: {
@@ -171,6 +171,7 @@ export const COMMAND_CONTRACTS: CommandContract[] = [
       job: { kind: "string" },
       shell: { kind: "string" },
       hide: { kind: "string" },
+      "metadata-only": { kind: "string" },
     },
     async run(ctx) {
       // Read before launching: the new hand reads the previous one's result as
@@ -197,6 +198,7 @@ export const COMMAND_CONTRACTS: CommandContract[] = [
         job: ctx.flags.strings.job,
         shell: ctx.flags.strings.shell,
         hide: ctx.flags.strings.hide,
+        metadataOnly: ctx.flags.strings["metadata-only"],
         taskFromFile: Boolean(ctx.flags.strings.file),
       });
       ctx.print(JSON.stringify(result, null, 2));

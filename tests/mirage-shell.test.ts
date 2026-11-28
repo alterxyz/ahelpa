@@ -5,7 +5,7 @@ import { join } from "path";
 import { planLaunch, resume } from "../src/commands/launch";
 import { check, clean } from "../src/commands/session-ops";
 import { claudeCodeDriver } from "../src/drivers/claude-code";
-import { createMirageWorkspace, deleteMirageWorkspace, mirageShellEnv, mirageWorkspaceConfig, parseHide } from "../src/mirage-shell";
+import { createMirageWorkspace, deleteMirageWorkspace, metadataOnlyScript, mirageShellEnv, mirageWorkspaceConfig, NO_PRIVATE_KEYS, parseHide, parseMetadataOnly } from "../src/mirage-shell";
 import { defaultRuntimeLayout } from "../src/runtime-layout";
 import { StateDB } from "../src/state";
 import { Tmux } from "../src/tmux";
@@ -113,6 +113,54 @@ describe("--shell mirage", () => {
     await expect(resume({ db, sessionId: "claude-mir1", ownerToken: "tok" })).rejects.toThrow(/--shell mirage/);
   });
 
+  describe("--metadata-only", () => {
+    const paths = (metadataOnly?: string) => ({ project, deliveryDir: join(project, ".ahelpa", "s1"), taskFile: join(root, "t", "task.md"), scratchDir: join(root, "t", "scratch", "s1"), metadataOnly });
+
+    test("takes project-relative paths or **/<name>, nothing else", () => {
+      expect(parseMetadataOnly("./证件/, **/税务")).toBe("证件,**/税务");
+      for (const bad of ["docs/*.txt", "**/a/b", "**/", ".ahelpa", "**/.ahelpa", "../x", "/etc"]) expect(() => parseMetadataOnly(bad)).toThrow(/--metadata-only/);
+      expect(() => planLaunch({ db, agentType: "claude-code", task: "t", projectPath: project, parentId: "host", role: "reviewer", metadataOnly: "证件" })).toThrow(/requires --shell mirage/);
+    });
+
+    test("adds the two policy scripts, hidden beside the config; without it there is no policy", () => {
+      const config = mirageWorkspaceConfig(paths("证件")) as any;
+      const delivery = join(project, ".ahelpa", "s1");
+      expect(config.profiles.reviewer.policy).toEqual({
+        pre_vfs: [{ script: join(delivery, "mirage-metadata-only.py") }],
+        post_vfs: [{ script: join(delivery, "mirage-no-private-keys.py") }],
+      });
+      expect(config.profiles.reviewer.paths.hide).toEqual(expect.arrayContaining([join(delivery, "mirage-metadata-only.py"), join(delivery, "mirage-no-private-keys.py")]));
+      expect((mirageWorkspaceConfig(paths()) as any).profiles.reviewer.policy).toBeUndefined();
+    });
+
+    // The scripts run in Mirage's Monty; here the same Python checks what they decide.
+    test.skipIf(!Bun.which("python3"))("the scripts let names, sizes and dates through and refuse contents and private keys", () => {
+      const script = `${metadataOnlyScript(project, "证件,**/税务")}\n${NO_PRIVATE_KEYS}
+import json, sys
+cases = json.loads(sys.argv[1])
+print(json.dumps([("deny" if (pre_vfs({"path": p, "call": {"name": n, "effect": e}}) or {}).get("kind") == "deny" else "allow") for p, n, e in cases]))
+print(json.dumps([post_vfs({"result": "-----BEGIN OPENSSH PRIVATE KEY-----"})["kind"], post_vfs({"result": {"text": "a PRIVATE KEY"}})["kind"], post_vfs({"result": "hello"})]))
+`;
+      const cases = [
+        [join(project, "证件", "scan.txt"), "stat", "metadata"],
+        [join(project, "证件"), "readdir", "read"],
+        [join(project, "证件", "scan.txt"), "read", "read"],
+        [join(project, "证件", "scan.txt"), "checksum", "read"],
+        [join(project, "证件", "new.txt"), "write", "write"],
+        [join(project, "a", "税务", "2025.txt"), "read", "read"],
+        [join(project, "a", "税务x", "2025.txt"), "read", "read"],
+        [join(project, "证件x.txt"), "read", "read"],
+        [join(project, "normal", "readme.txt"), "read", "read"],
+        [join(root, "elsewhere", "证件", "x"), "read", "read"],
+      ];
+      const run = Bun.spawnSync(["python3", "-I", "-c", script, JSON.stringify(cases)], { stdout: "pipe", stderr: "pipe" });
+      expect(run.stderr.toString()).toBe("");
+      const [pre, post] = run.stdout.toString().trim().split("\n").map((line) => JSON.parse(line));
+      expect(pre).toEqual(["allow", "allow", "deny", "deny", "deny", "deny", "allow", "allow", "allow", "allow"]);
+      expect(post).toEqual(["deny", "deny", null]);
+    });
+  });
+
   describe("workspace cleanup", () => {
     let bin: string;
     let calls: string;
@@ -148,6 +196,17 @@ describe("--shell mirage", () => {
       mkdirSync(delivery, { recursive: true });
       expect(() => createMirageWorkspace("s9", { project, deliveryDir: delivery, taskFile: join(root, "t", "task.md"), scratchDir: join(root, "t", "scratch", "s9") })).toThrow(/create failed: boom/);
       expect(readFileSync(calls, "utf8")).toContain("workspace delete ahelpa-s9");
+    });
+
+    test("a daemon without the monty runtime fails the launch with what to do, and the workspace goes", () => {
+      fakeMirage(0);
+      writeFileSync(join(bin, "mirage-bash"), `#!/bin/sh\necho "policy denied: profile 'reviewer' policy names runtime 'monty': the monty runtime needs the 'monty' extra" >&2\nexit 1\n`);
+      chmodSync(join(bin, "mirage-bash"), 0o755);
+      const delivery = join(project, ".ahelpa", "s8");
+      mkdirSync(delivery, { recursive: true });
+      expect(() => createMirageWorkspace("s8", { project, deliveryDir: delivery, taskFile: join(root, "t", "task.md"), scratchDir: join(root, "t", "scratch", "s8"), metadataOnly: "证件" }))
+        .toThrow(/needs a Mirage daemon with the monty runtime.*restart the daemon/);
+      expect(readFileSync(calls, "utf8")).toContain("workspace delete ahelpa-s8");
     });
 
     test("a workspace that will not go away is one daemon.log line, never an error; already gone is silent", () => {

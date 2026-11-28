@@ -12,7 +12,7 @@ import { defaultRuntimeLayout, deliveryRootFor, mainCheckoutOf } from "../runtim
 import { isTaskInstructionEcho, ORIGINAL_ASK_UNAVAILABLE, planFileHandoff, planSessionHandoff, prepareFileHandoff, type FileHandoffPlan, type HandoffContext } from "../file-handoff";
 import { requireAuthorizedSession } from "../session-access";
 import { SESSION_STATUS } from "../session-lifecycle";
-import { createMirageWorkspace, deleteMirageWorkspace, mirageBashPath, mirageWorkspaceId, parseHide } from "../mirage-shell";
+import { createMirageWorkspace, deleteMirageWorkspace, mirageBashPath, mirageWorkspaceId, parseHide, parseMetadataOnly } from "../mirage-shell";
 import { shellEscape } from "../shell";
 import { deliverTurn } from "../turn-delivery";
 import { resolveLaunchProfile } from "../launch-profiles";
@@ -48,6 +48,8 @@ export interface LaunchInput {
   shell?: string;
   // Comma-separated project-relative globs the Mirage workspace also hides (--shell mirage only).
   hide?: string;
+  // Comma-separated project-relative paths or **/<name> whose contents the Mirage workspace refuses (names, sizes and dates stay visible).
+  metadataOnly?: string;
 }
 
 export interface WriterConflict {
@@ -246,6 +248,10 @@ export function planLaunch(input: LaunchInput): LaunchPlan {
   if (input.hide !== undefined) {
     if (input.shell !== "mirage") throw new Error("--hide requires --shell mirage");
     input = { ...input, hide: parseHide(input.hide) };
+  }
+  if (input.metadataOnly !== undefined) {
+    if (input.shell !== "mirage") throw new Error("--metadata-only requires --shell mirage");
+    input = { ...input, metadataOnly: parseMetadataOnly(input.metadataOnly) };
   }
   // Resolve once in the caller's working directory. The helper changes cwd,
   // and a later resume may be invoked from an entirely different directory.
@@ -534,7 +540,7 @@ export async function executeLaunch(plan: LaunchPlan): Promise<LaunchResult> {
       plan.driver.prepareLaunchFiles?.({ cwd: plan.input.projectPath, sessionId: plan.sessionId, deliveryDir: plan.fileHandoff.sessionDeliveryDir });
     }
     if (plan.input.shell) {
-      createMirageWorkspace(plan.sessionId, { project: plan.input.projectPath, deliveryDir: plan.fileHandoff.sessionDeliveryDir, taskFile: plan.fileHandoff.taskFilePath, scratchDir: plan.fileHandoff.scratchDir, hide: plan.input.hide });
+      createMirageWorkspace(plan.sessionId, { project: plan.input.projectPath, deliveryDir: plan.fileHandoff.sessionDeliveryDir, taskFile: plan.fileHandoff.taskFilePath, scratchDir: plan.fileHandoff.scratchDir, hide: plan.input.hide, metadataOnly: plan.input.metadataOnly });
       mirageCreated = true;
     }
     await Tmux.create(plan.sessionId, plan.launchCmd);
