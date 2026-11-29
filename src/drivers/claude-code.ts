@@ -3,7 +3,7 @@ import { join } from "path";
 import { defaultRuntimeLayout } from "../runtime-layout";
 import { turnHookCommand } from "../turn-hooks";
 import type { AgentDriver, DetectedStatus, DriverRuntime, LaunchOptions, ModelSwitchOptions, ResumeOptions, TaskSubmissionContext } from "./types";
-import { TASK_INSTRUCTION_PREFIX } from "../file-handoff";
+import { TASK_INSTRUCTION_PREFIX, TASK_INSTRUCTION_SUFFIX } from "../file-handoff";
 import { shellEscape } from "../shell";
 import { detectSentinelOutcome, detectSentinelStatus } from "./sentinels";
 import { findModelChoice, findSelectedChoice, parseModelMenuChoices, waitForOutput } from "./model-menu";
@@ -57,6 +57,26 @@ function claudeIsWorking(captureOutput: string): boolean {
   return captureOutput.includes("⏺")
     || /^\s*[✢✽✶✻✳]\s+\S.*…(?:\s+\(|\s*$)/mu.test(captureOutput)
     || /^\s*[·●]\s+\S.*…\s+\(/mu.test(captureOutput);
+}
+
+// In tmux the pane keeps no scrollback, and a task instruction with a long project path wraps past the pane's
+// height, so its "❯" row is gone as soon as it is submitted. What remains is the instruction's last sentence
+// (wrapped anywhere, mid-word too) with the reply below it: a new turn when that sentence shows more often than
+// before the send and work sits between its latest copy and the latest column-0 "❯" row (the composer, or a
+// dialog's option; the bottom of the pane when neither is drawn). A copy at or below that row is an unsent draft.
+// ponytail: a re-sent identical instruction whose new copy pushed the old one off keeps the count equal and is not
+// confirmed here (as before this fallback existed): a spinner alone cannot tell it from Claude's own background
+// work above a message still in the composer.
+const INSTRUCTION_SUFFIX = new RegExp([...TASK_INSTRUCTION_SUFFIX]
+  .map((char) => char === " " ? "\\s+" : char.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+  .join("(?:\\n[^\\S\\n]*)?"), "g");
+function claudeSubmittedInstructionAnswered(beforeOutput: string, captureOutput: string): boolean {
+  const before = [...beforeOutput.matchAll(INSTRUCTION_SUFFIX)].length;
+  const current = [...captureOutput.matchAll(INSTRUCTION_SUFFIX)];
+  const latest = current.at(-1);
+  if (latest?.index === undefined || current.length <= before) return false;
+  const boundary = userTurnMatches(captureOutput).at(-1)?.index ?? captureOutput.length;
+  return boundary > latest.index && claudeIsWorking(captureOutput.slice(latest.index, boundary));
 }
 
 // Claude's safety-check dialog appears even in bypass mode and is live work:
@@ -316,7 +336,8 @@ export const claudeCodeDriver: AgentDriver = {
       await runtime.sleep(1000);
       const recentOutput = await runtime.capture(sessionId, 30);
       if (context?.beforeOutput !== undefined
-        && hasNewUserTurn(context.beforeOutput, recentOutput)) {
+        && (hasNewUserTurn(context.beforeOutput, recentOutput)
+          || claudeSubmittedInstructionAnswered(context.beforeOutput, recentOutput))) {
         return true;
       }
       if (!nudged && claudeNeedsSubmitNudge(recentOutput)) {

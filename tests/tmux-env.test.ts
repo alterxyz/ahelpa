@@ -53,7 +53,10 @@ describe("tmuxClientEnv", () => {
 
 test("Tmux.create keeps host identity out of an isolated server's global environment", async () => {
   const scratch = mkdtempSync(join(realpathSync(tmpdir()), "tmux-env-"));
-  const socket = join(scratch, "s");
+  // The socket alone goes under /tmp: under a long TMPDIR its path would pass the ~104-byte Unix socket limit.
+  // An absolute -S path, unlike a -L label, does not depend on TMUX_TMPDIR, which the child is given a fake value of.
+  const socketDir = mkdtempSync("/tmp/ahelpa-tmux-");
+  const socket = join(socketDir, "s");
   const tmux = Bun.which("tmux")!;
   try {
     writeFileSync(join(scratch, "tmux"),
@@ -89,5 +92,6 @@ test("Tmux.create keeps host identity out of an isolated server's global environ
   } finally {
     Bun.spawnSync([tmux, "-S", socket, "kill-server"], { stdout: "ignore", stderr: "ignore" });
     rmSync(scratch, { recursive: true, force: true });
+    rmSync(socketDir, { recursive: true, force: true });
   }
 });
