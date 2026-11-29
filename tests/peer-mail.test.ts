@@ -369,19 +369,35 @@ describe("bounded peer mail", () => {
     session("host-thread"); session("child", { parentId: "host-thread" }); session("peer");
     const priorClaude = process.env.CLAUDE_CODE_SESSION_ID;
     const priorCodex = process.env.CODEX_THREAD_ID;
+    const priorCompanion = process.env.CODEX_COMPANION_SESSION_ID;
+    const priorAntigravity = process.env.ANTIGRAVITY_CONVERSATION_ID;
     try {
       delete process.env.CLAUDE_CODE_SESSION_ID;
+      delete process.env.CODEX_COMPANION_SESSION_ID;
+      delete process.env.ANTIGRAVITY_CONVERSATION_ID;
       process.env.CODEX_THREAD_ID = "host-thread";
       const result = JSON.parse((await cli(["check"], undefined)).out[0]);
       expect(result.find((s: { id: string }) => s.id === "child").relationship).toBe("child");
       expect(result.find((s: { id: string }) => s.id === "peer").relationship).toBe("other");
       const output = (await cli(["status"], undefined)).out[0];
       expect(output).not.toContain("job peer");
+
+      delete process.env.CODEX_THREAD_ID;
+      process.env.ANTIGRAVITY_CONVERSATION_ID = "host-thread";
+      const agyResult = JSON.parse((await cli(["check"], undefined)).out[0]);
+      expect(agyResult.find((s: { id: string }) => s.id === "child").relationship).toBe("child");
+      expect(agyResult.find((s: { id: string }) => s.id === "peer").relationship).toBe("other");
+      const agyOutput = (await cli(["status"], undefined)).out[0];
+      expect(agyOutput).not.toContain("job peer");
     } finally {
       if (priorClaude === undefined) delete process.env.CLAUDE_CODE_SESSION_ID;
       else process.env.CLAUDE_CODE_SESSION_ID = priorClaude;
       if (priorCodex === undefined) delete process.env.CODEX_THREAD_ID;
       else process.env.CODEX_THREAD_ID = priorCodex;
+      if (priorCompanion === undefined) delete process.env.CODEX_COMPANION_SESSION_ID;
+      else process.env.CODEX_COMPANION_SESSION_ID = priorCompanion;
+      if (priorAntigravity === undefined) delete process.env.ANTIGRAVITY_CONVERSATION_ID;
+      else process.env.ANTIGRAVITY_CONVERSATION_ID = priorAntigravity;
     }
   });
 });

@@ -8,5 +8,6 @@ export function resolveParentId(
     || env.CLAUDE_CODE_SESSION_ID
     || env.CODEX_THREAD_ID
     || env.CODEX_COMPANION_SESSION_ID
+    || env.ANTIGRAVITY_CONVERSATION_ID
     || `cli-${now()}`;
 }

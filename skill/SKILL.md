@@ -154,7 +154,7 @@ For Kimi Code, `resume` is rejected while the old helper is still draining after
 
 `resume` waits for the new driver prompt, then returns a `needs_attention` helper that is ready for its next turn. Send the follow-up with `send` or `task`, then call `wait` on the new session ID. The submission hook waits for evidence of a new user turn, rebuilds the FIFO, and restarts daemon monitoring when necessary, so historical DONE/NEED_HELP markers are not reused.
 
-For headless hosts, pass `--parent <id>` or set `AHELPA_PARENT_ID` explicitly. When `AHELPA_PARENT_ID` names an existing ahelpa session, the caller is treated as that helper regardless of `--parent`, and its stored job is inherited after explicit `--job` and the `--after` session's job; a stray host-shell `AHELPA_JOB_ID` is ignored. If the hosting agent exports a known session variable such as `CLAUDE_CODE_SESSION_ID` or `CODEX_THREAD_ID`, ahelpa uses it as a best-effort fallback. Use `ahelpa check` to see the full parent chain for any session.
+For headless hosts, pass `--parent <id>` or set `AHELPA_PARENT_ID` explicitly. When `AHELPA_PARENT_ID` names an existing ahelpa session, the caller is treated as that helper regardless of `--parent`, and its stored job is inherited after explicit `--job` and the `--after` session's job; a stray host-shell `AHELPA_JOB_ID` is ignored. If the hosting agent exports a known session variable such as `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, or `ANTIGRAVITY_CONVERSATION_ID`, ahelpa uses it as a best-effort fallback. Use `ahelpa check` to see the full parent chain for any session.
 
 ## Sentinel Protocol
 

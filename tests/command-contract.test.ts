@@ -17,8 +17,11 @@ describe("command contract", () => {
   });
 
   test("resolves parent identity from agent environment", () => {
-    expect(resolveParentId({ CODEX_THREAD_ID: "codex-thread" }, () => 123)).toBe("codex-thread");
-    expect(resolveParentId({ CLAUDE_CODE_SESSION_ID: "claude-session", CODEX_THREAD_ID: "codex-thread" }, () => 123)).toBe("claude-session");
+    expect(resolveParentId({ ANTIGRAVITY_CONVERSATION_ID: "agy-conv" }, () => 123)).toBe("agy-conv");
+    expect(resolveParentId({ CODEX_COMPANION_SESSION_ID: "codex-companion", ANTIGRAVITY_CONVERSATION_ID: "agy-conv" }, () => 123)).toBe("codex-companion");
+    expect(resolveParentId({ CODEX_THREAD_ID: "codex-thread", ANTIGRAVITY_CONVERSATION_ID: "agy-conv" }, () => 123)).toBe("codex-thread");
+    expect(resolveParentId({ CLAUDE_CODE_SESSION_ID: "claude-session", CODEX_THREAD_ID: "codex-thread", ANTIGRAVITY_CONVERSATION_ID: "agy-conv" }, () => 123)).toBe("claude-session");
+    expect(resolveParentId({ AHELPA_PARENT_ID: "explicit-parent", CLAUDE_CODE_SESSION_ID: "claude-session", ANTIGRAVITY_CONVERSATION_ID: "agy-conv" }, () => 123)).toBe("explicit-parent");
     expect(resolveParentId({}, () => 123)).toBe("cli-123");
   });
 
