@@ -17,7 +17,7 @@ ahelpa doctor
 ahelpa doctor codex --project /path/to/project
 ```
 
-`doctor [agent] [--project <path>]` checks all registered drivers, or one of `claude`, `codex`, `kimi`, `deepseek-pi`, `gemini`, `mistral`, `deepseek`, `glm`, and `devin`. The project defaults to the current directory; relative paths resolve from the caller's directory and must name an existing directory.
+`doctor [agent] [--project <path>]` checks all registered drivers, or one of `claude`, `codex`, `kimi-code`, `deepseek-pi`, `gemini`, `mistral`, `deepseek`, `glm`, `kimi`, and `devin`. The project defaults to the current directory; relative paths resolve from the caller's directory and must name an existing directory.
 
 The JSON result has `project`, `tmux: {present, executable}`, and `agents` keyed by driver name. Each agent has `executable`, `version` (or `null` when unavailable), `locally_ready: true|false|"unknown"`, and `reasons: [...]`. Missing tmux or a missing agent binary makes that agent not ready. A definite blocker takes precedence over an unknown probe. A completed check exits 0 even if an agent is not ready; invalid arguments or a missing project directory exit 1. Consumers should inspect `locally_ready`; a ready agent can still list informational `reasons`.
 
@@ -25,7 +25,7 @@ The driver probes inspect local state only. Agent executables are never run, eve
 
 - Claude checks workspace trust in `.claude.json`, using NFC-normalized trust keys and the canonical common repository root for worktrees, then trusted ancestors within the Git root. Legacy `.config.json`, `CLAUDE_CONFIG_DIR`, and the custom OAuth trust file are respected. Worktree/submodule ancestor trust is `unknown` when its canonical Git boundary cannot be established.
 - Codex uses the same executable resolver as launch, and checks supported API-key/token auth-file shapes under `CODEX_HOME` (default `~/.codex`). A selected configured provider with `requires_openai_auth = false` needs no OpenAI login; a configured `env_key` must be present. Profile selection, additional system/project config layers, unsupported provider options, keyring/auto/ephemeral storage, and unrecognized or unreadable auth state are `unknown` when their effective state cannot be confirmed read-only. It also reads `[projects."<root>"].trust_level` from the same config and, when the repository root is not trusted yet, adds `repository root not trusted by Codex: <root> (launch accepts the prompt)` without changing `locally_ready`. The root is the nearest ancestor holding a `.git` entry (the main checkout for a linked worktree); keys are matched against the real path exactly, with no NFC or symlink spelling, and the first entry with a `trust_level` wins: the project directory's, then the nearest `.git` directory's (a linked worktree's own), then the root's. A root or directory marked `untrusted` makes Codex show a restricted-folder screen that launch does not answer, so that case sets `locally_ready: false`. A `trust_level` other than `trusted` or `untrusted`, in any project entry, makes Codex refuse the config, so it reports `unknown` (`config field types unrecognized`). Outside a git repository nothing is reported.
-- Kimi checks the default model/provider and local API-key or file OAuth presence under `KIMI_CODE_HOME` (default `~/.kimi-code`), including model environment overrides. Models require a model name and positive integer `max_context_size`; provider API keys and OAuth are mutually exclusive. Incomplete or conflicting config, keyring and service-identity state are `unknown`.
+- Kimi Code checks the default model/provider and local API-key or file OAuth presence under `KIMI_CODE_HOME` (default `~/.kimi-code`), including model environment overrides. Models require a model name and positive integer `max_context_size`; provider API keys and OAuth are mutually exclusive. Incomplete or conflicting config, keyring and service-identity state are `unknown`.
 - agy reads the version string embedded in its Go binary and refuses versions older than the tested 1.5.2. It lists every distinct `agy` on `PATH` when more than one exists, naming the one that shadows the others and whether it sits inside a desktop `.app` bundle. agy keeps its sign-in in the OS keychain, which doctor does not open, so sign-in stays `unknown` until launch.
 - Vibe checks `vibe` on PATH and reads the installed `mistral-vibe` dist-info metadata, flagging versions older than the tested 3.1.0 baseline. Doctor does not read the keychain; sign-in stays `unknown` until the first turn.
 - Devin reads its version from the install path (`…/devin/cli/_versions/<version>/bin/devin`) and checks only that `~/.local/share/devin/credentials.toml` exists; without it, readiness is `unknown`.
@@ -83,11 +83,11 @@ The project directory must exist. Relative project paths are resolved at launch 
 
 Commands reject extra positional arguments and flags with missing values. For example, `clean some-id` does not scope cleanup to that ID: it is invalid. Quote a multiword `send` message as a single argument.
 
-Kimi Code uses the `kimi` helper type and the `kimi` binary:
+Kimi Code uses the `kimi-code` helper type (named `kimi` until 2026-11-22) and the `kimi` binary:
 
 ```bash
 command -v kimi
-ahelpa launch kimi --project /path/to/project --task "Review the CLI parser"
+ahelpa launch kimi-code --project /path/to/project --task "Review the CLI parser"
 ```
 
 **Antigravity CLI (agy)**
@@ -107,7 +107,7 @@ agy defaults to `worker` with `--model gemini-4-neon --effort medium`, which agy
 
 Complete Vibe sign-in, run `ahelpa doctor mistral`, then launch with `ahelpa launch mistral --file ./task.md --project /path/to/project`. The tested baseline is 3.1.0. `worker` (default) and `reviewer` both select `mistral-large-4-0-3` / `high`. `--model` accepts an alias; `--effort off|low|medium|high|max` sets that model’s thinking through a session-local agent TOML. Levels vary by model; see `ahelpa models mistral`.
 
-Vibe's own TUI runs in tmux, so `tmux attach` shows it and Esc stops the current turn while keeping the session. `--trust` applies to the invocation only; global Vibe configuration is untouched and update checks and automatic updates are disabled. The sentinel on screen settles the turn. On exit Vibe prints its session ID, which `resume` passes back with `--resume`; unknown resume IDs fail explicitly. `advisor`, `--safe`, and runtime model switching are refused. Use `ahelpa launch deepseek --file ./task.md` for `deepseek-v4-1-flash-1017` / `high` through the Mistral subscription. Before Vibe starts, the pane writes a full per-session model definition without relying on global config; the subscription must include it or the turn reports model unavailability with a subscription hint. `deepseek-pi` is the API backup, defaulting to `cc-switch-deep-seek/deepseek-flash` / `high`; configure DeepSeek in CC-Switch and sync to Pi first. The host chooses this fallback after a subscription model-unavailable or authentication failure; the runtime never switches routes automatically. The `glm` name runs GLM through the OpenCode Go plan and the local magpie gateway on the same Pi driver, defaulting to `magpie/opencode-go/glm-5.3` / `high`; see [Pi setup](../skill/references/pi.md). See the [name directory](../skill/references/names.md) for nicknames, stored harness IDs, and all fallback policies. See [Vibe setup](../skill/references/vibe.md).
+Vibe's own TUI runs in tmux, so `tmux attach` shows it and Esc stops the current turn while keeping the session. `--trust` applies to the invocation only; global Vibe configuration is untouched and update checks and automatic updates are disabled. The sentinel on screen settles the turn. On exit Vibe prints its session ID, which `resume` passes back with `--resume`; unknown resume IDs fail explicitly. `advisor`, `--safe`, and runtime model switching are refused. Use `ahelpa launch deepseek --file ./task.md` for `deepseek-v4-1-flash-1017` / `high` through the Mistral subscription. Before Vibe starts, the pane writes a full per-session model definition without relying on global config; the subscription must include it or the turn reports model unavailability with a subscription hint. `deepseek-pi` is the API backup, defaulting to `cc-switch-deep-seek/deepseek-flash` / `high`; configure DeepSeek in CC-Switch and sync to Pi first. The host chooses this fallback after a subscription model-unavailable or authentication failure; the runtime never switches routes automatically. The `glm` name runs GLM through the OpenCode Go plan and the local magpie gateway on the same Pi driver, defaulting to `magpie/opencode-go/glm-5.3` / `high`. The `kimi` name runs Kimi K3 through Tokener and the same magpie gateway on the same Pi driver, defaulting to `magpie/tokener/kimi-k3` / `high`; see [Pi setup](../skill/references/pi.md). See the [name directory](../skill/references/names.md) for nicknames, stored harness IDs, and all fallback policies. See [Vibe setup](../skill/references/vibe.md).
 
 **Devin**
 
@@ -219,7 +219,7 @@ ahelpa launch codex --safe --project /path/to/project --task "Review this change
 
 Safe mode is a lower-permission launch posture, not a separate OS user or VM. ahelpa records this posture and preserves it across `resume`; passing `resume --safe` can upgrade a default-posture record, but omission never downgrades an already-safe session. See [Security](security.md) for the other drivers' exact behavior.
 
-Kimi launches as `KIMI_CODE_NO_AUTO_UPDATE=1 kimi --auto` by default (Kimi Code 2.x; older CLIs lack `--auto`). The canonical update flag prevents a CLI self-update from interrupting the persistent tmux session. On the first launch in a directory, ahelpa automatically selects **Trust and continue**. Kimi persists that trust and may then start project MCP servers from the directory. This automatic trust step also runs with `--safe`: Kimi safe mode only switches to `--yolo` (Ask When Needed); it is not a sandbox.
+Kimi Code (`kimi-code`) launches as `KIMI_CODE_NO_AUTO_UPDATE=1 kimi --auto` by default (Kimi Code 2.x; older CLIs lack `--auto`). The canonical update flag prevents a CLI self-update from interrupting the persistent tmux session. On the first launch in a directory, ahelpa automatically selects **Trust and continue**. Kimi persists that trust and may then start project MCP servers from the directory. This automatic trust step also runs with `--safe`: Kimi safe mode only switches to `--yolo` (Ask When Needed); it is not a sandbox.
 
 Codex 0.163 and later ask once, before the prompt, when the git repository root of the launch directory is not yet trusted ("Folder access"). ahelpa presses Enter once, and only while the highlighted first row is **Trust and continue**; any other state (another row highlighted, or the restricted-folder screen shown for a root marked `untrusted`) is left alone and the launch fails with "did not reach its input prompt". Codex then writes `[projects."<root>"]` with `trust_level = "trusted"` to `CODEX_HOME/config.toml` (ahelpa never edits the file). The root is the repository root: the main checkout for a linked worktree, and a wider tree than `--project` when that is a subdirectory. One trust therefore covers every later `--worktree` launch from the same checkout, and also silences the prompt for your own `codex` sessions there. This step also runs with `--safe` (Codex then launches as `-s workspace-write -a never`, with no per-action approvals to restore), and trusted folders let Codex load project config, hooks and exec policies, which can declare MCP servers and model providers, so do not launch into a repository you would not trust. If the launch fails after the Enter, the Codex trust stays saved and the error says so ("Folder access was accepted for <root>"). To answer it yourself first, run `codex` once in the project and choose; or add the table by hand. `ahelpa doctor codex` shows whether the root is trusted.
 
@@ -227,7 +227,7 @@ Codex 0.163 and later ask once, before the prompt, when the git repository root 
 
 `ahelpa models` and unknown-name errors use the same complete directory: public names, nicknames, harness names, model/effort defaults, routes, prerequisites, and fallback policies. Use `ahelpa models <name>` for model options. Fallback is for the host to decide, never automatic. Database records store only the internal harness ID; resume preserves the old prefix and recorded settings.
 
-Choose the role first. Claude defaults to `advisor` for analysis, planning, and review. Use `--role worker` for implementation or other execution with a clear objective. Use `--role reviewer` for read-only adversarial review (`claude`, `codex`, `gemini`, `mistral`, `deepseek`, `deepseek-pi`, and `glm`). All names except `claude` and `kimi` support `worker` and `reviewer`, and reject `advisor`, regardless of which model you explicitly choose.
+Choose the role first. Claude defaults to `advisor` for analysis, planning, and review. Use `--role worker` for implementation or other execution with a clear objective. Use `--role reviewer` for read-only adversarial review (`claude`, `codex`, `gemini`, `mistral`, `deepseek`, `deepseek-pi`, `glm`, `kimi`, and `devin`). All names except `claude` and `kimi-code` support `worker` and `reviewer`, and reject `advisor`, regardless of which model you explicitly choose.
 
 | Launch | Effective defaults |
 | --- | --- |
@@ -239,7 +239,7 @@ Choose the role first. Claude defaults to `advisor` for analysis, planning, and 
 
 `medium` is the default effort; use `high` when the task calls for it (the reviewer preset already does). `xhigh` is the CLI spelling for the extra-high effort; `extra` is not an accepted Claude effort value. The full Claude model IDs pin `advisor` and `reviewer` to Fable 5.2 (`claude-fable-5-2`) and `worker` to Sonnet 5.5 (`claude-sonnet-5-5`) instead of relying on provider-specific `fable`, `opus` and `sonnet` aliases. `claude-opus-5-5` stays selectable with `--model`. All three models support `high` and `xhigh`. See [Claude model configuration](https://code.claude.com/docs/en/model-config).
 
-Explicit `--model` and `--effort` override defaults independently. Roles do not impose different permissions. Only `reviewer` changes the task file: its contract is the review-only version (see [Read Results](#read-results)). `launch` reports the effective selection, `check` includes `role`, `model`, and `effort`, and `status` shows the role column. Old sessions keep unknown values as `null`; resume uses the stored selection without applying new launch presets. Kimi does not accept `--role` and retains its existing native defaults.
+Explicit `--model` and `--effort` override defaults independently. Roles do not impose different permissions. Only `reviewer` changes the task file: its contract is the review-only version (see [Read Results](#read-results)). `launch` reports the effective selection, `check` includes `role`, `model`, and `effort`, and `status` shows the role column. Old sessions keep unknown values as `null`; resume uses the stored selection without applying new launch presets. Kimi Code (`kimi-code`) does not accept `--role` and retains its existing native defaults.
 
 ```bash
 ahelpa models
@@ -251,7 +251,7 @@ ahelpa launch codex --model gpt-5.6 --effort high --task "Review this change"
 ahelpa launch claude --model sonnet --task "Review this change"
 ```
 
-`models [agent]` prints the model catalog known to this ahelpa release. For Codex, `gpt-5.6` is a stable convenience alias that launches `gpt-5.6-sol`; use `gpt-5.6-terra` or `gpt-5.6-luna` explicitly when you want those variants. For Kimi, omit `--model` by default so the CLI uses the default from its `config.toml`. If you pass `--model`, the value must exactly match a complete alias already configured in that file; a display name alone may fail. `--effort` is passed through when the selected agent supports launch-time effort settings; Kimi rejects `--effort`. `resume` reuses a launch-time model alias when one was explicitly supplied.
+`models [agent]` prints the model catalog known to this ahelpa release. For Codex, `gpt-5.6` is a stable convenience alias that launches `gpt-5.6-sol`; use `gpt-5.6-terra` or `gpt-5.6-luna` explicitly when you want those variants. For Kimi Code (`kimi-code`), omit `--model` by default so the CLI uses the default from its `config.toml`. If you pass `--model`, the value must exactly match a complete alias already configured in that file; a display name alone may fail. `--effort` is passed through when the selected agent supports launch-time effort settings; Kimi Code rejects `--effort`. `resume` reuses a launch-time model alias when one was explicitly supplied.
 
 ## Switch a Running Helper Model
 
@@ -266,7 +266,7 @@ ahelpa model "$session_id" --to gpt-5.4 --effort xhigh --token "$token"
 
 The helper must be idle at its input prompt. Claude Code switches the current session only. Codex uses its `/model` TUI, which writes the Codex config; ahelpa restores the previous config by default after the running session changes. If unrelated config changes are detected, it preserves the current file and reports that defaults could not be restored. Add `--persist` when you want Codex's new model to remain the default. Successful switches update the model and explicit effort that `resume` reuses; omitting effort lets the resumed CLI choose its default.
 
-Runtime `ahelpa model` switching is unsupported for `kimi`, `gemini`, `mistral`, `deepseek`, `deepseek-pi`, `glm`, and `devin`. Choose settings at launch.
+Runtime `ahelpa model` switching is unsupported for `kimi-code`, `gemini`, `mistral`, `deepseek`, `deepseek-pi`, `glm`, `kimi`, and `devin`. Choose settings at launch.
 
 Claude Code rejects runtime `--effort` and `--persist`; set its effort at launch. Model switches require a new confirmation matching the selected model, and failures close the model menu before returning an error.
 
@@ -399,17 +399,17 @@ ahelpa logs "$session_id" --token "$token"
 
 ## Resume a Completed Helper
 
-If `check` shows an `agentResumeId`, the agent conversation can be reconnected in a new helper session. For Kimi, the `session_*` ID does not exist at initial startup; ahelpa captures it after submitting the first task message, then reconnects with `kimi --session <id>`.
+If `check` shows an `agentResumeId`, the agent conversation can be reconnected in a new helper session. For Kimi Code, the `session_*` ID does not exist at initial startup; ahelpa captures it after submitting the first task message, then reconnects with `kimi --session <id>`.
 
 
-With the current settle/drain lifecycle, `resume` is rejected while the old Kimi helper is still draining. Either wait until `ahelpa check` reports it as `idle` and its terminal is gone, or reclaim it explicitly for the quickest path:
+With the current settle/drain lifecycle, `resume` is rejected while the old Kimi Code helper is still draining. Either wait until `ahelpa check` reports it as `idle` and its terminal is gone, or reclaim it explicitly for the quickest path:
 
 ```bash
 ahelpa kill "$session_id" --token "$token"
 ahelpa resume "$session_id" --token "$token"
 ```
 
-If launch included a configured `--model` alias, the resumed helper reuses it; otherwise Kimi continues to use its configured default. A launch-time `--safe` posture is also inherited; `resume --safe` can upgrade an older default-posture record. The conversation persists through Kimi's native session ID in a new tmux session; `[AHELPA:DONE]` does not keep the original tmux session alive forever.
+If launch included a configured `--model` alias, the resumed helper reuses it; otherwise Kimi Code continues to use its configured default. A launch-time `--safe` posture is also inherited; `resume --safe` can upgrade an older default-posture record. The conversation persists through Kimi Code's native session ID in a new tmux session; `[AHELPA:DONE]` does not keep the original tmux session alive forever.
 
 `resume` reserves a new session atomically under the same reviewer, depth, and tree-width checks as launch, before creating runtime resources. It retains the resumed session's lineage; an existing resume link keeps a resumed root in its original tree.
 
@@ -436,7 +436,7 @@ Terminate a specific session:
 ahelpa kill "$session_id" --token "$token"
 ```
 
-`kill` presses no keys and ends the tmux session at once. A helper killed before DONE keeps a native resume ID only if one was recorded earlier (Kimi's after the first submit, or one a resumed helper inherited); otherwise `resume` has nothing to reopen, and the vendor's own history (`claude --resume`, `codex resume`, `pi -r`) still lists the conversation. To stop a turn and keep the helper, use `interrupt` instead.
+`kill` presses no keys and ends the tmux session at once. A helper killed before DONE keeps a native resume ID only if one was recorded earlier (Kimi Code's after the first submit, or one a resumed helper inherited); otherwise `resume` has nothing to reopen, and the vendor's own history (`claude --resume`, `codex resume`, `pi -r`) still lists the conversation. To stop a turn and keep the helper, use `interrupt` instead.
 
 `kill` preserves an existing settlement archive (including while the terminal drains). For an unsettled session, it captures the last 500 pane lines before killing tmux, then commits `dead` and the snapshot together only if the observed row version still matches. A settlement that wins during capture or termination keeps its status and archive; tree mode skips descendants that settle during capture. Capture or archive-write failures do not prevent termination; an unavailable pane leaves any earlier archive intact. If termination fails and the terminal still exists, the command reports the failure without changing the row or archive. A reserved launch whose terminal does not exist yet is still marked `dead`, cancelling its launch publication and allowing the launcher to roll back.
 
@@ -514,7 +514,7 @@ Common situations:
 - **Claude Code has not trusted the project directory.** Run `claude` once in the project directory, choose **Yes, I trust this folder**, then relaunch; ahelpa never accepts Claude's workspace trust dialog automatically.
 - **Claude pane crops trust-dialog labels.** Panes so narrow that labels are cropped instead of wrapped are unsupported; widen the pane before launching or resuming.
 - **Codex launch fails on a "Folder access" screen.** ahelpa answers only the first-run prompt whose highlighted row is **Trust and continue**. The restricted-folder variant ("Open restricted", shown when `trust_level = "untrusted"` for the root or the directory) and any other screen are left alone. If the error says "Folder access was accepted for <root>", Codex already saved that trust; the failure came after it. Read the kept last screen, then edit that entry in `CODEX_HOME/config.toml` or run `codex` there yourself, and relaunch.
-- **Kimi shows a spinner, a moon, or `Retrying`.** The `thinking…`/`Working…` spinner, the cycling moon, and the provider backoff countdown are active work signals, even though Kimi keeps its boxed input visible. Re-run `wait`; a 120-second provider retry is not a local CLI or tmux failure.
+- **Kimi Code shows a spinner, a moon, or `Retrying`.** The `thinking…`/`Working…` spinner, the cycling moon, and the provider backoff countdown are active work signals, even though Kimi Code keeps its boxed input visible. Re-run `wait`; a 120-second provider retry is not a local CLI or tmux failure.
 - **Claude shows an "automatically deny this request in …" countdown.** This dialog is treated as active work: Claude denies the request itself and the helper continues. A permission dialog without that countdown still becomes `needs_attention`.
 - **A `needs_attention` helper finished later.** If the helper was flagged after its current turn was delivered, the daemon keeps reading its screen and settles it once DONE or NEED_HELP appears, so a re-`wait` returns `idle` or `error`. Screen activity alone never moves it back to `running`, and a helper flagged before its turn (a fresh `resume`, or a follow-up whose submission was not confirmed) is not settled by markers already on screen.
 - **Helper seems stuck.** Attach to the tmux session to see the full screen. A prompt or confirmation dialog may have appeared that the driver didn't auto-handle. Manually dismiss it — the sentinel protocol still works afterward.

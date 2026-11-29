@@ -17,7 +17,7 @@ ahelpa doctor
 ahelpa doctor codex --project /path/to/project
 ```
 
-`doctor [agent] [--project <path>]` 默认检查所有已注册 driver，也可指定 `claude`、`codex`、`kimi`、`deepseek-pi`、`gemini`、`mistral`、`deepseek`、`glm` 或 `devin`。项目默认为当前目录；相对路径从调用方目录解析，必须指向已存在的目录。
+`doctor [agent] [--project <path>]` 默认检查所有已注册 driver，也可指定 `claude`、`codex`、`kimi-code`、`deepseek-pi`、`gemini`、`mistral`、`deepseek`、`glm`、`kimi` 或 `devin`。项目默认为当前目录；相对路径从调用方目录解析，必须指向已存在的目录。
 
 JSON 结果包含 `project`、`tmux: {present, executable}`，以及按 driver 名称组织的 `agents`。每个 agent 返回 `executable`、`version`（无法获取时为 `null`）、`locally_ready: true|false|"unknown"` 和 `reasons: [...]`。缺少 tmux 或 agent 二进制时，该 agent 未就绪；明确阻塞优先于未知状态。检查完成时退出码为 0，即使 agent 未就绪；参数无效或项目目录不存在时退出码为 1。调用方应读取 `locally_ready`；已就绪的 agent 仍可能带有仅供参考的 `reasons`。
 
@@ -25,7 +25,7 @@ JSON 结果包含 `project`、`tmux: {present, executable}`，以及按 driver �
 
 - Claude 检查 `.claude.json` 中的工作区信任，查找键按 NFC 规范化；对 worktree 检查公共仓库的规范根目录，再检查 Git 根目录范围内已信任的祖先目录。支持旧式 `.config.json`、`CLAUDE_CONFIG_DIR` 和自定义 OAuth 的独立信任文件。worktree／子模块的祖先信任无法确认规范 Git 边界时，返回 `unknown`。
 - Codex 使用与 launch 相同的二进制解析方式，检查 `CODEX_HOME`（默认 `~/.codex`）下受支持的 API key／token 认证文件结构。选中的自定义 provider 若配置 `requires_openai_auth = false`，无需 OpenAI 登录；配置了 `env_key` 时，相应环境变量必须存在。profile 选择、额外系统／项目配置层、不支持的 provider 选项、keyring／auto／ephemeral 存储，以及无法识别或读取的认证状态，在只读检查无法确认有效状态时返回 `unknown`。它还会从同一份配置读取 `[projects."<root>"].trust_level`；仓库根目录尚未被信任时，在不改变 `locally_ready` 的前提下追加 `repository root not trusted by Codex: <root> (launch accepts the prompt)`。根目录是最近的包含 `.git` 条目的祖先目录（linked worktree 对应主 checkout）；键只按真实路径精确匹配，不尝试 NFC 或符号链接写法，取第一个带 `trust_level` 的条目：先项目目录自身，再最近的 `.git` 目录（linked worktree 自己的目录），最后是根目录。根目录或项目目录被标为 `untrusted` 时，Codex 会显示 launch 不会应答的受限目录界面，此时 `locally_ready` 为 `false`。任何项目条目的 `trust_level` 若不是 `trusted` 或 `untrusted`，Codex 会拒绝加载该配置，因此报告 `unknown`（`config field types unrecognized`）。不在 git 仓库内时不报告任何内容。
-- Kimi 检查 `KIMI_CODE_HOME`（默认 `~/.kimi-code`）中的默认模型、provider 和本地 API key 或文件 OAuth 凭据是否存在，也识别模型环境变量覆盖。模型必须包含模型名称及正整数 `max_context_size`；provider 的 API key 与 OAuth 互斥。缺失或冲突的配置、keyring 和服务身份状态返回 `unknown`。
+- Kimi Code 检查 `KIMI_CODE_HOME`（默认 `~/.kimi-code`）中的默认模型、provider 和本地 API key 或文件 OAuth 凭据是否存在，也识别模型环境变量覆盖。模型必须包含模型名称及正整数 `max_context_size`；provider 的 API key 与 OAuth 互斥。缺失或冲突的配置、keyring 和服务身份状态返回 `unknown`。
 - agy 读取 Go 二进制里内嵌的版本串，拒绝低于测试版本 1.5.2 的版本。`PATH` 上有多个不同的 `agy` 时，逐一列出，说明哪个遮住了其他的、它是否在桌面 `.app` 包里。agy 把登录态存在系统钥匙串，doctor 不打开钥匙串，所以登录状态到启动时才确定，此前为 `unknown`。
 - Vibe 检查 PATH 中的 `vibe`，读取已安装 `mistral-vibe` 的 dist-info 元数据，标记低于测试基线 3.1.0 的版本。doctor 不读钥匙串，登录状态保持 `unknown`，在首次回合确认。
 - Devin 从安装路径（`…/devin/cli/_versions/<version>/bin/devin`）读取版本，只检查 `~/.local/share/devin/credentials.toml` 是否存在；不存在时，就绪状态为 `unknown`。
@@ -83,11 +83,11 @@ ahelpa launch codex --project /path/to/project --task "Add tests for the CLI par
 
 命令会拒绝多余的位置参数和缺少值的选项。例如 `clean some-id` 是无效命令，不能用来只清理该 ID；多词 `send` 消息应加引号作为一个参数传入。
 
-Kimi Code 使用 `kimi` helper type 和 `kimi` 二进制：
+Kimi Code 使用 `kimi-code` helper type（2026-11-22 之前叫 `kimi`）和 `kimi` 二进制：
 
 ```bash
 command -v kimi
-ahelpa launch kimi --project /path/to/project --task "Review the CLI parser"
+ahelpa launch kimi-code --project /path/to/project --task "Review the CLI parser"
 ```
 
 **Antigravity CLI（agy）**
@@ -107,7 +107,7 @@ agy 默认为 `worker`，使用 `--model gemini-4-neon --effort medium`，agy �
 
 先完成 Vibe 登录，运行 `ahelpa doctor mistral`，再用 `ahelpa launch mistral --file ./task.md --project /path/to/project` 启动。测试基线为 3.1.0。`worker`（默认）和 `reviewer` 都使用 `mistral-large-4-0-3`／`high`。`--model` 接收模型别名，`--effort off|low|medium|high|max` 通过会话专属 agent TOML 写入模型的 thinking；各模型支持的级别不同，见 `ahelpa models mistral`。
 
-Vibe 自己的 TUI 在 tmux 里运行，`tmux attach` 能看到它，按 Esc 只停当前回合、会话保留。`--trust` 仅对本次调用生效；不写 Vibe 全局配置，关闭自动更新和更新检查。屏幕上的暗号决定回合状态。Vibe 退出时打印会话 ID，`resume` 用 `--resume` 传回；未知 resume ID 明确失败。拒绝 `advisor`、`--safe` 和运行时模型切换。使用 `ahelpa launch deepseek --file ./task.md` 可通过 Mistral 订阅启动 `deepseek-v4-1-flash-1017`／`high`。Vibe 启动前，pane 按会话写好完整模型定义，不依赖全局配置；订阅必须包含该模型，否则会报告模型不可用及订阅提示。`deepseek-pi` 是 API 备份，默认 `cc-switch-deep-seek/deepseek-flash`／`high`；需先在 CC-Switch 中配置 DeepSeek 并同步到 Pi。订阅模型不可用或认证失败后，由 host 决定是否回退，运行时不会自动切换路线。`glm` 与 `deepseek-pi` 使用同一个 Pi driver，走 OpenCode Go 套餐和本地 magpie 网关，默认 `magpie/opencode-go/glm-5.3`／`high`；见 [Pi 接入说明](../../skill/references/pi.md)。小名、内部 harness ID 和完整回退策略见[名字目录](../../skill/references/names.md)。详见 [Vibe 接入说明](../../skill/references/vibe.md)。
+Vibe 自己的 TUI 在 tmux 里运行，`tmux attach` 能看到它，按 Esc 只停当前回合、会话保留。`--trust` 仅对本次调用生效；不写 Vibe 全局配置，关闭自动更新和更新检查。屏幕上的暗号决定回合状态。Vibe 退出时打印会话 ID，`resume` 用 `--resume` 传回；未知 resume ID 明确失败。拒绝 `advisor`、`--safe` 和运行时模型切换。使用 `ahelpa launch deepseek --file ./task.md` 可通过 Mistral 订阅启动 `deepseek-v4-1-flash-1017`／`high`。Vibe 启动前，pane 按会话写好完整模型定义，不依赖全局配置；订阅必须包含该模型，否则会报告模型不可用及订阅提示。`deepseek-pi` 是 API 备份，默认 `cc-switch-deep-seek/deepseek-flash`／`high`；需先在 CC-Switch 中配置 DeepSeek 并同步到 Pi。订阅模型不可用或认证失败后，由 host 决定是否回退，运行时不会自动切换路线。`glm` 与 `deepseek-pi` 使用同一个 Pi driver，走 OpenCode Go 套餐和本地 magpie 网关，默认 `magpie/opencode-go/glm-5.3`／`high`。`kimi` 也用同一个 Pi driver，经同一个 magpie 网关走 Tokener 运行 Kimi K3，默认 `magpie/tokener/kimi-k3`／`high`；见 [Pi 接入说明](../../skill/references/pi.md)。小名、内部 harness ID 和完整回退策略见[名字目录](../../skill/references/names.md)。详见 [Vibe 接入说明](../../skill/references/vibe.md)。
 
 **Devin**
 
@@ -220,7 +220,7 @@ ahelpa launch codex --safe --project /path/to/project --task "Review this change
 
 Safe mode 是更低权限的启动姿态，不是独立 OS user 或 VM。ahelpa 会记录该姿态并在 `resume` 时继承；`resume --safe` 可以升级默认姿态记录，但省略该参数不会把已 safe 的 session 降级。其他 driver 的具体行为见 [安全说明](security.md)。
 
-Kimi 默认以 `KIMI_CODE_NO_AUTO_UPDATE=1 kimi --auto` 启动（需要 Kimi Code 2.x，旧版没有 `--auto`）。这个 canonical 更新开关用于避免 CLI 自更新中断持久 tmux session。首次在某个目录启动时，ahelpa 会自动选择 **Trust and continue**。Kimi 会持久保存该信任，随后可能启动该目录中的项目 MCP server。即使使用 `--safe`，自动信任步骤也会执行：Kimi safe mode 只会改用 `--yolo`（Ask When Needed），它不是 sandbox。
+Kimi Code（`kimi-code`）默认以 `KIMI_CODE_NO_AUTO_UPDATE=1 kimi --auto` 启动（需要 Kimi Code 2.x，旧版没有 `--auto`）。这个 canonical 更新开关用于避免 CLI 自更新中断持久 tmux session。首次在某个目录启动时，ahelpa 会自动选择 **Trust and continue**。Kimi 会持久保存该信任，随后可能启动该目录中的项目 MCP server。即使使用 `--safe`，自动信任步骤也会执行：Kimi safe mode 只会改用 `--yolo`（Ask When Needed），它不是 sandbox。
 
 Codex 0.163 及更高版本在 launch 目录所在的 git 仓库根目录尚未被信任时，会在输入提示符之前询问一次（"Folder access"）。ahelpa 只在高亮的第一项是 **Trust and continue** 时按一次 Enter；其他任何状态（高亮了别的选项，或根目录被标为 `untrusted` 时出现的受限目录界面）都不会应答，launch 以 "did not reach its input prompt" 失败。随后 Codex 自己把 `[projects."<root>"]` 及 `trust_level = "trusted"` 写入 `CODEX_HOME/config.toml`（ahelpa 从不编辑该文件）。这里的根目录是仓库根目录：linked worktree 对应主 checkout；当 `--project` 是子目录时，信任范围比它更大。因此一次信任会覆盖之后同一 checkout 的所有 `--worktree` launch，也会让你自己在那里运行的 `codex` 不再询问。该步骤在 `--safe` 下同样执行（此时 Codex 以 `-s workspace-write -a never` 启动，并没有逐项审批可恢复），而受信任的目录允许 Codex 加载项目配置、hooks 和 exec 策略，其中可以声明 MCP server 与模型 provider，所以不要对你不信任的仓库启动 helper。按下 Enter 之后 launch 若失败，Codex 保存的信任依然有效，错误信息会说明这一点（"Folder access was accepted for <root>"）。想自己先回答：在项目中运行一次 `codex` 并选择，或手动添加该表。`ahelpa doctor codex` 会显示该根目录是否已被信任。
 
@@ -228,7 +228,7 @@ Codex 0.163 及更高版本在 launch 目录所在的 git 仓库根目录尚未�
 
 `ahelpa models` 和未知名字错误使用同一份完整目录：列出对外名字、小名、harness 全名、默认模型和 effort、路线、前提及回退策略。`ahelpa models <name>` 查看模型选项；回退仅供 host 决策，运行时不会自动执行。数据库只存内部 harness ID，resume 沿用旧前缀和已记录设置。
 
-先按任务选择角色。Claude 默认 `advisor`，用于分析、规划和审阅；目标明确的实现或执行任务使用 `--role worker`；只读的对抗式审阅使用 `--role reviewer`（`claude`、`codex`、`gemini`、`mistral`、`deepseek`、`deepseek-pi` 和 `glm` 均支持）。除 `claude` 和 `kimi` 外的名字支持 `worker` 与 `reviewer`，拒绝 `advisor`，显式选择其他模型也不会改变这一点。
+先按任务选择角色。Claude 默认 `advisor`，用于分析、规划和审阅；目标明确的实现或执行任务使用 `--role worker`；只读的对抗式审阅使用 `--role reviewer`（`claude`、`codex`、`gemini`、`mistral`、`deepseek`、`deepseek-pi`、`glm`、`kimi` 和 `devin` 均支持）。除 `claude` 和 `kimi-code` 外的名字支持 `worker` 与 `reviewer`，拒绝 `advisor`，显式选择其他模型也不会改变这一点。
 
 | 启动方式 | 实际默认值 |
 | --- | --- |
@@ -240,7 +240,7 @@ Codex 0.163 及更高版本在 launch 目录所在的 git 仓库根目录尚未�
 
 默认 effort 为 `medium`，任务需要时可用 `high`（reviewer 预设已用 `high`）。口语中的 extra-high 在 CLI 中写作 `xhigh`；`extra` 不是 Claude 接受的 effort 值。完整模型 ID 把 `advisor` 与 `reviewer` 固定为 Fable 5.2（`claude-fable-5-2`），`worker` 固定为 Sonnet 5.5（`claude-sonnet-5-5`），避免不同提供方的 `fable`、`opus`、`sonnet` 别名指向不同版本。`claude-opus-5-5` 仍可通过 `--model` 显式选择。三款模型均支持 `high`、`xhigh`。依据见 [Claude 模型配置](https://code.claude.com/docs/en/model-config)。
 
-显式 `--model`、`--effort` 分别覆盖对应默认值。角色不改变权限；只有 `reviewer` 会改变任务文件，它使用只审不改的合同（见[读取结果](#读取结果)）。`launch` 返回最终选择，`check` 包含 `role`、`model`、`effort`，`status` 显示角色列。旧会话未知的字段保持 `null`；resume 沿用记录，不重新套用新启动预设。Kimi 不接受 `--role`，保持原有 CLI 默认设置。
+显式 `--model`、`--effort` 分别覆盖对应默认值。角色不改变权限；只有 `reviewer` 会改变任务文件，它使用只审不改的合同（见[读取结果](#读取结果)）。`launch` 返回最终选择，`check` 包含 `role`、`model`、`effort`，`status` 显示角色列。旧会话未知的字段保持 `null`；resume 沿用记录，不重新套用新启动预设。Kimi Code（`kimi-code`）不接受 `--role`，保持原有 CLI 默认设置。
 
 ```bash
 ahelpa models
@@ -252,7 +252,7 @@ ahelpa launch codex --model gpt-5.6 --effort high --task "Review this change"
 ahelpa launch claude --model sonnet --task "Review this change"
 ```
 
-`models [agent]` 会打印当前 ahelpa 版本已知的模型目录。对 Codex 而言，`gpt-5.6` 是稳定便捷别名，实际启动 `gpt-5.6-sol`；需要其他变体时请显式使用 `gpt-5.6-terra` 或 `gpt-5.6-luna`。Kimi 默认应省略 `--model`，让 CLI 使用其 `config.toml` 中的默认模型；如果传入 `--model`，值必须与该文件中已经配置的完整 alias 精确匹配，只有显示名称可能会失败。所选 agent 支持启动时设置 effort 时，`--effort` 会一并透传；Kimi 会拒绝 `--effort`。如果 launch 时显式传入了模型 alias，`resume` 会沿用它。
+`models [agent]` 会打印当前 ahelpa 版本已知的模型目录。对 Codex 而言，`gpt-5.6` 是稳定便捷别名，实际启动 `gpt-5.6-sol`；需要其他变体时请显式使用 `gpt-5.6-terra` 或 `gpt-5.6-luna`。Kimi Code（`kimi-code`）默认应省略 `--model`，让 CLI 使用其 `config.toml` 中的默认模型；如果传入 `--model`，值必须与该文件中已经配置的完整 alias 精确匹配，只有显示名称可能会失败。所选 agent 支持启动时设置 effort 时，`--effort` 会一并透传；Kimi Code 会拒绝 `--effort`。如果 launch 时显式传入了模型 alias，`resume` 会沿用它。
 
 ## 切换运行中 helper 的模型
 
@@ -267,7 +267,7 @@ ahelpa model "$session_id" --to gpt-5.4 --effort xhigh --token "$token"
 
 Helper 必须停在可输入的 idle prompt。Claude Code 只切当前 session。Codex 会走自己的 `/model` TUI，而该 TUI 会写入 Codex config；ahelpa 默认在当前 session 切换后恢复原 config。检测到无关配置变化时，会保留当前文件并报告未能恢复默认值。需要保留 Codex 新默认模型时，加 `--persist`。成功切换会更新 `resume` 沿用的模型和显式 effort；省略 effort 时，恢复的 CLI 自行选择默认值。
 
-`kimi`、`gemini`、`mistral`、`deepseek`、`deepseek-pi`、`glm` 和 `devin` 不支持运行中的 `ahelpa model` 切换；请在 launch 时选择设置。
+`kimi-code`、`gemini`、`mistral`、`deepseek`、`deepseek-pi`、`glm`、`kimi` 和 `devin` 不支持运行中的 `ahelpa model` 切换；请在 launch 时选择设置。
 
 Claude Code 会拒绝运行时的 `--effort` 和 `--persist`；effort 请在 launch 时指定。切换成功必须有匹配所选模型的新确认信息；失败时会先退出模型菜单，再返回错误。
 
@@ -400,17 +400,17 @@ ahelpa logs "$session_id" --token "$token"
 
 ## 恢复已完成的 helper
 
-如果 `check` 显示 `agentResumeId`，就可以把 agent 对话重新连接到新的 helper session。Kimi 初始启动时还没有 `session_*` ID；ahelpa 会在提交第一条任务消息后捕获它，之后通过 `kimi --session <id>` 重新连接。
+如果 `check` 显示 `agentResumeId`，就可以把 agent 对话重新连接到新的 helper session。Kimi Code 初始启动时还没有 `session_*` ID；ahelpa 会在提交第一条任务消息后捕获它，之后通过 `kimi --session <id>` 重新连接。
 
 
-按当前 settle/drain 生命周期，旧 Kimi helper 仍在 draining 时，`resume` 会被拒绝。可以等待 `ahelpa check` 显示它已变为 `idle` 且终端已回收，也可以走更快的显式回收路径：
+按当前 settle/drain 生命周期，旧 Kimi Code helper 仍在 draining 时，`resume` 会被拒绝。可以等待 `ahelpa check` 显示它已变为 `idle` 且终端已回收，也可以走更快的显式回收路径：
 
 ```bash
 ahelpa kill "$session_id" --token "$token"
 ahelpa resume "$session_id" --token "$token"
 ```
 
-如果 launch 时传入了已配置的 `--model` alias，新 helper 会沿用它；否则 Kimi 继续使用其配置默认值。launch 时的 `--safe` 姿态也会自动继承；`resume --safe` 可以把旧的默认姿态记录升级为 safe。所谓持久对话，是通过 Kimi 原生 session ID 在新 tmux session 中恢复；`[AHELPA:DONE]` 不会让原 tmux session 永久存活。
+如果 launch 时传入了已配置的 `--model` alias，新 helper 会沿用它；否则 Kimi Code 继续使用其配置默认值。launch 时的 `--safe` 姿态也会自动继承；`resume --safe` 可以把旧的默认姿态记录升级为 safe。所谓持久对话，是通过 Kimi Code 原生 session ID 在新 tmux session 中恢复；`[AHELPA:DONE]` 不会让原 tmux session 永久存活。
 
 `resume` 会在创建运行时资源之前，按 launch 相同的 reviewer、深度和树宽度规则，原子预留新 session。它保留被恢复 session 的 lineage；现有 resume 关联让被恢复的 root 留在原树中。
 
@@ -437,7 +437,7 @@ ahelpa send "$session_id" "别走那条路了，改成……" --token "$token"
 ahelpa kill "$session_id" --token "$token"
 ```
 
-`kill` 不按任何键，立即结束 tmux 会话。DONE 之前就被 kill 的 helper，只有早先已经记下原生恢复 ID（Kimi 首次提交后的，或 resume 出来的 helper 继承的）才留得下它；否则 `resume` 无从打开，厂商自己的历史（`claude --resume`、`codex resume`、`pi -r`）里仍列着那段对话。想停下当前回合又保留 helper，用 `interrupt`。
+`kill` 不按任何键，立即结束 tmux 会话。DONE 之前就被 kill 的 helper，只有早先已经记下原生恢复 ID（Kimi Code 首次提交后的，或 resume 出来的 helper 继承的）才留得下它；否则 `resume` 无从打开，厂商自己的历史（`claude --resume`、`codex resume`、`pi -r`）里仍列着那段对话。想停下当前回合又保留 helper，用 `interrupt`。
 
 `kill` 保留已有的结算归档，包括终端仍在 draining 时。对于未结算 session，它在终止 tmux 前捕获最后 500 行 pane 输出，终止后仅在记录版本仍匹配时一起提交 `dead` 和快照。捕获或终止期间先完成的结算保留其状态和归档；tree 模式跳过捕获期间完成结算的后代。捕获或归档写入失败不会阻止终止；pane 不可用时保留已有 archive。终止失败且终端仍存在时，命令报错，不修改记录或归档。预留的启动记录即使尚未创建终端，也会被标为 `dead`，取消启动发布，让启动进程回滚。
 
@@ -515,7 +515,7 @@ tmux capture-pane -t "$session_id" -p  # 不 attach，直接 dump pane 内容
 - **Claude Code 尚未信任项目目录。** 在项目目录手动运行一次 `claude`，选择 **Yes, I trust this folder** 后重新 launch；ahelpa 不会自动接受 Claude 的工作目录信任对话框。
 - **Claude pane 裁剪了信任对话框标签。** 不支持窄到将标签裁剪而非换行的 pane；启动或恢复前请加宽 pane。
 - **Codex launch 卡在 "Folder access" 界面后失败。** ahelpa 只应答高亮项为 **Trust and continue** 的首次运行提示。受限目录变体（根目录或项目目录的 `trust_level = "untrusted"` 时出现的 "Open restricted"）和其他任何界面都不会被应答。如果错误信息写着 "Folder access was accepted for <root>"，说明 Codex 已保存该信任，失败发生在那之后。先读保存下来的最后一屏，再修改 `CODEX_HOME/config.toml` 中对应条目，或自己在该目录运行一次 `codex`，然后重新 launch。
-- **Kimi 显示 spinner、月相或 `Retrying`。** `thinking…`/`Working…` spinner、循环月相和 provider backoff 倒计时都表示仍在工作，即使 boxed input 仍然可见。继续 `wait`；120 秒 provider 重试不是本地 CLI 或 tmux 故障。
+- **Kimi Code 显示 spinner、月相或 `Retrying`。** `thinking…`/`Working…` spinner、循环月相和 provider backoff 倒计时都表示仍在工作，即使 boxed input 仍然可见。继续 `wait`；120 秒 provider 重试不是本地 CLI 或 tmux 故障。
 - **Claude 显示 “automatically deny this request in …” 倒计时。** 该对话框视为仍在工作：Claude 会自行拒绝请求，helper 随后继续。没有该倒计时的权限对话框仍会进入 `needs_attention`。
 - **`needs_attention` 的 helper 后来自己完成了。** 若是在当前回合投递之后才被标为 `needs_attention`，daemon 会继续读屏，出现 DONE 或 NEED_HELP 就结算，再次 `wait` 会返回 `idle` 或 `error`。仅凭屏幕上的活动不会把它转回 `running`；回合投递前就处于该状态的 helper（刚 `resume`，或后续消息未确认提交）不会被屏幕上已有的暗号结算。
 - **Helper 看起来卡住。** Attach 到 tmux session 看完整屏幕。可能出现了 driver 没自动处理的 prompt 或确认框。手动处理后，暗号协议仍然有效。

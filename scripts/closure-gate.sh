@@ -85,6 +85,7 @@ run_gate() (
     gemini) harness="agy" ;;
     mistral | deepseek) harness="vibe" ;;
     deepseek-pi) harness="pi" ;;
+    kimi-code) harness="kimi" ;;
   esac
   agent_name="$agent"
   if [ "$harness" = "kimi" ]; then agent_name="Kimi"; fi
@@ -143,7 +144,7 @@ run_gate() (
       expected_model="swe-2-flash"
       expected_effort="medium"
       ;;
-    kimi:) ;;
+    kimi-code:) ;;
     *) fail "Unsupported gate scenario: $agent $requested_role" ;;
   esac
   label="$agent"
@@ -481,11 +482,11 @@ run_integration_gate() (
   else
     echo "skip > devin (set AHELPA_GATE_DEVIN=1 to include)"
   fi
-  # Kimi's live run is opt-in.
+  # Kimi Code's live run is opt-in.
   if [ "${AHELPA_GATE_KIMI:-}" = 1 ]; then
-    run_gate kimi
+    run_gate kimi-code
   else
-    echo "skip > kimi (set AHELPA_GATE_KIMI=1 to include)"
+    echo "skip > kimi-code (set AHELPA_GATE_KIMI=1 to include)"
   fi
 )
 

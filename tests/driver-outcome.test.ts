@@ -5,7 +5,7 @@ import { SENTINEL } from "../src/drivers/sentinels";
 const driverCases = [
   { name: "claude-code", turn: "❯", bullet: "⏺", working: "✢ Working…" },
   { name: "codex", turn: "›", bullet: "•", working: "Working (1s)" },
-  { name: "kimi", turn: "✨", bullet: "●", working: "⠹ thinking..." },
+  { name: "kimi-code", turn: "✨", bullet: "●", working: "⠹ thinking..." },
 ];
 
 describe.each(driverCases)("$name outcomes", ({ name, turn, bullet, working }) => {
@@ -89,7 +89,7 @@ describe("driver-specific outcome winners", () => {
     { payload: "input,Retrying (2/3)", tags: ["input"] },
     { payload: "REVIEW, WORKING...", tags: ["review"] },
   ])("Kimi HELP still wins for malformed payload $payload", ({ payload, tags }) => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const capture = `✨ Current task\n● [AHELPA:NEED_HELP:${payload}]\n│ > │`;
     expect(driver.detectOutcome(capture)).toEqual({ status: "error", needHelpTags: [...tags] });
     expect(driver.detectActivity(capture)).toBe("idle");
@@ -98,7 +98,7 @@ describe("driver-specific outcome winners", () => {
   test.each(["⠹ working...", "⠹ thinking...", "Retrying (1/3)", "● Using Write (/tmp/result.md)"])(
     "Kimi newer generation %j retires same-turn help tags",
     (generation) => {
-      const driver = getDriver("kimi");
+      const driver = getDriver("kimi-code");
       const output = `✨ Current task\n● [AHELPA:NEED_HELP:review]\n${generation}`;
 
       expect(driver.detectOutcome(output)).toEqual({ status: "running", needHelpTags: null });
@@ -107,7 +107,7 @@ describe("driver-specific outcome winners", () => {
   );
 
   test("Kimi latest DONE wins over earlier help in the same turn", () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const output = "✨ Current task\n● [AHELPA:NEED_HELP:review]\n● [AHELPA:DONE]";
 
     expect(driver.detectOutcome(output)).toEqual({ status: "idle", needHelpTags: null });
@@ -115,7 +115,7 @@ describe("driver-specific outcome winners", () => {
   });
 
   test("Kimi uses fresh help tags after generation resumes", () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const output = "✨ Current task\n● [AHELPA:NEED_HELP:review]\n⠹ working...\n● [AHELPA:NEED_HELP:input]";
 
     expect(driver.detectOutcome(output)).toEqual({ status: "error", needHelpTags: ["input"] });

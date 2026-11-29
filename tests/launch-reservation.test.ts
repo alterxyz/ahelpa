@@ -19,7 +19,7 @@ import { defaultWakeup } from "../src/wakeup";
 import * as daemon from "../src/daemon";
 
 describe("launch guardrails", () => {
-  const agentTypes = ["claude-code", "codex", "kimi"] as const;
+  const agentTypes = ["claude-code", "codex", "kimi-code"] as const;
   const envKeys = ["AHELPA_JOB_ID", "AHELPA_PARENT_ID", "AHELPA_MAX_ACTIVE_PER_TREE", "AHELPA_MAX_NESTING_DEPTH"] as const;
   let root: string;
   let project: string;

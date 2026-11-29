@@ -22,7 +22,7 @@ daemon 每 3 秒轮询一次，所以 `wait` 返回的时刻会扎堆在轮询�
 
 2026-11-06 定。
 
-- **启动参考值 4.5 秒**，指 `launch` 返回的时间。某个名字持续超过 **6 秒**，就可能退步了，值得查。有些名字本来就启动得更快，比如 `deepseek-pi` 和 `kimi`。
+- **启动参考值 4.5 秒**，指 `launch` 返回的时间。某个名字持续超过 **6 秒**，就可能退步了，值得查。有些名字本来就启动得更快，比如 `deepseek-pi` 和 `kimi-code`。
 - **daemon 轮询周期约 3 秒**，用 `wait` 返回时刻扎堆的间隔来衡量。这样 helper 退出后，最多再过一个轮询周期就会被察觉。这个周期不能随会话记录增多而变长。
 
 ## 怎么测
@@ -41,14 +41,14 @@ bash scripts/startup-bench.sh --project /path/to/trusted/repo
 
 ## 最新结果（2026-11-07）
 
-每个名字跑 3 次，取中位数，单位是秒；都用默认模型和上面那个简单任务。`gemini`、`mistral`、`deepseek`、`deepseek-pi` 是改跑各自 TUI 之后在 v0.12.0 上测的；`claude`、`codex`、`kimi` 来自当天修复轮询之后的那一轮。
+每个名字跑 3 次，取中位数，单位是秒；都用默认模型和上面那个简单任务。`gemini`、`mistral`、`deepseek`、`deepseek-pi` 是改跑各自 TUI 之后在 v0.12.0 上测的；`claude`、`codex`、`kimi-code`（当时叫 `kimi`）来自当天修复轮询之后的那一轮。
 
 | 名字 | `launch` 返回 | 写完结果 | `wait` 返回 |
 | --- | --- | --- | --- |
 | `claude` | 4.3 | 8.4 | 12.3 |
 | `codex` | 5.0 | 11.8 | 15.3 |
 | `gemini` | 2.4 | 16.6 | 40.8 |
-| `kimi` | 2.9 | 10.3 | 15.3 |
+| `kimi-code` | 2.9 | 10.3 | 15.3 |
 | `mistral` | 4.5 | 7.2 | 15.3 |
 | `deepseek` | 4.4 | 10.7 | 15.4 |
 | `deepseek-pi` | 1.9 | 5.3 | 9.3 |
@@ -95,7 +95,7 @@ bash scripts/startup-bench.sh --project /path/to/trusted/repo
   | `claude` | 4.4 | 7.8 | 11.0 |
   | `codex` | 5.0 | 12.9 | 19.6 |
   | `gemini` | 4.1 | 21.2 | 30.5 |
-  | `kimi` | 2.9 | 14.6 | 20.5 |
+  | `kimi-code` | 2.9 | 14.6 | 20.5 |
   | `mistral` | 4.9 | 13.6 | 20.4 |
   | `deepseek` | 4.4 | 7.7 | 10.6 |
   | `deepseek-pi` | 0.8 | 4.1 | 10.0 |

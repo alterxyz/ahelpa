@@ -91,7 +91,7 @@ describe("command contract", () => {
     expect(claude).toContain("advisor (default): claude-fable-5-2; effort: medium");
     expect(claude).toContain("worker: claude-sonnet-5-5; effort: high");
     expect(claude).toContain("model defaults may differ from launch defaults");
-    expect(renderModelsText("kimi")).not.toContain("Launch defaults");
+    expect(renderModelsText("kimi-code")).not.toContain("Launch defaults");
   });
 
   test("rejects an unknown model catalog agent", () => {

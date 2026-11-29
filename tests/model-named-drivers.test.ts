@@ -12,14 +12,14 @@ import { defaultRuntimeLayout } from "../src/runtime-layout";
 import { defaultWakeup } from "../src/wakeup";
 import * as daemon from "../src/daemon";
 
-const names = ["claude", "codex", "gemini", "kimi", "mistral", "deepseek", "deepseek-pi", "glm", "devin"];
+const names = ["claude", "codex", "gemini", "kimi-code", "mistral", "deepseek", "deepseek-pi", "glm", "kimi", "devin"];
 const spellings = [
   ["claude", "claude", "claude-code"], ["claude-code", "claude", "claude-code"],
   ["codex", "codex", "codex"], ["gpt", "codex", "codex"],
   ["gemini", "gemini", "agy"], ["agy", "gemini", "agy"], ["antigravity", "gemini", "agy"],
-  ["kimi", "kimi", "kimi"], ["mistral", "mistral", "vibe"], ["vibe", "mistral", "vibe"],
+  ["kimi-code", "kimi-code", "kimi"], ["mistral", "mistral", "vibe"], ["vibe", "mistral", "vibe"],
   ["deepseek", "deepseek", "vibe"], ["deepseek-vibe", "deepseek", "vibe"],
-  ["deepseek-pi", "deepseek-pi", "pi"], ["pi", "deepseek-pi", "pi"], ["glm", "glm", "pi"],
+  ["deepseek-pi", "deepseek-pi", "pi"], ["pi", "deepseek-pi", "pi"], ["glm", "glm", "pi"], ["kimi", "kimi", "pi"],
   ["devin", "devin", "devin"], ["swe", "devin", "devin"],
 ] as const;
 
@@ -40,6 +40,12 @@ test("public names, nicknames and internal IDs resolve while first-layer listing
   expect(help).not.toContain("cc-switch-deep-seek");
 });
 
+// Stored sessions resolve by harness ID: moving the public name kimi to Pi must not take over old records.
+test("stored kimi and pi records keep their drivers after kimi moved to Pi", () => {
+  expect(getHarnessDriver("kimi")).toBe(getDriver("kimi-code"));
+  expect(getHarnessDriver("pi")).toBe(getDriver("deepseek-pi"));
+});
+
 test("unknown names and models share full second-layer disclosure with host-controlled fallback", () => {
   const directory = renderNameDirectory();
   expect(renderModelsText()).toBe(`Available models\n\n${directory}`);
@@ -56,6 +62,7 @@ test("unknown names and models share full second-layer disclosure with host-cont
   expect(directory).toContain("CC-Switch");
   expect(directory).toContain("cc-switch-deep-seek/deepseek-flash; effort: high");
   expect(directory).toContain("magpie/opencode-go/glm-5.3; effort: high");
+  expect(directory).toContain("magpie/tokener/kimi-k3; effort: high");
   expect(directory).toEndWith("Use ahelpa models <name> for model options.");
   expect(renderModelsText("gpt")).toBe(renderModelsText("codex"));
   expect(renderModelsText("agy")).toBe(renderModelsText("gemini"));
@@ -67,6 +74,7 @@ test.each([
   ["deepseek-pi", "cc-switch-deep-seek/deepseek-flash", "high"],
   ["pi", "cc-switch-deep-seek/deepseek-flash", "high"],
   ["glm", "magpie/opencode-go/glm-5.3", "high"],
+  ["kimi", "magpie/tokener/kimi-k3", "high"],
 ] as const)("%s uses the agreed profiles", (name, model, effort) => {
   const driver = getDriver(name);
   for (const role of ["worker", "reviewer"] as const) {
@@ -75,7 +83,7 @@ test.each([
   expect(resolveLaunchProfile(driver, {})).toEqual({ role: "worker", model, effort });
   // Both are read from their TUI screens: Pi's signal ends the transcript above its
   // editor; Vibe's latest turn shows DONE above the composer.
-  const output = ["deepseek-pi", "pi", "glm"].includes(name)
+  const output = ["deepseek-pi", "pi", "glm", "kimi"].includes(name)
     ? ` [AHELPA:DONE]\n\n${"─".repeat(80)}\n\n${"─".repeat(80)}\n~/project\n0.0%/1.0M`
     : "> task\n───\n  [AHELPA:DONE]\n─── Mistral Large 4[high] · ahelpa helper ─\n>\n";
   expect(driver.detectStatus(output)).toBe("idle");
@@ -90,6 +98,9 @@ test("public catalogs separate models while accepting other Vibe aliases", () =>
   ]);
   expect(getDriver("glm").modelCatalog.models).toEqual([
     { name: "magpie/opencode-go/glm-5.3", efforts: ["low", "high", "max"], defaultEffort: "high" },
+  ]);
+  expect(getDriver("kimi").modelCatalog.models).toEqual([
+    { name: "magpie/tokener/kimi-k3", efforts: ["low", "high", "max"], defaultEffort: "high" },
   ]);
   for (const model of ["glm-5-3", "zai-glm-5-3-flash", "deepseek-v4-1-flash-1017"]) {
     expect(getDriver("mistral").buildLaunchCommand({ cwd: "/tmp", model })).toContain(`active_model = "${model}"`);
@@ -130,6 +141,7 @@ describe("name and harness persistence", () => {
       expect(row.effort).toBe("high");
     }
     if (name === "glm") expect(row.model).toBe("magpie/opencode-go/glm-5.3");
+    if (name === "kimi") expect(row).toMatchObject({ model: "magpie/tokener/kimi-k3", effort: "high" });
     if (name === "deepseek") expect(row.model).toBe("deepseek-v4-1-flash-1017");
     if (name === "mistral") expect(row.model).toBe("mistral-large-4-0-3");
     if (name === "devin") expect(row).toMatchObject({ model: "swe-2-flash", effort: "medium" });
@@ -137,8 +149,8 @@ describe("name and harness persistence", () => {
 
   test.each([
     ["claude", "claude-code"], ["codex", "codex"], ["gemini", "agy"], ["agy", "agy"],
-    ["kimi", "kimi"], ["mistral", "vibe"], ["deepseek", "vibe"], ["vibe", "vibe"],
-    ["deepseek-pi", "pi"], ["pi", "pi"], ["glm", "pi"], ["devin", "devin"],
+    ["kimi", "kimi"], ["kimi-code", "kimi"], ["mistral", "vibe"], ["deepseek", "vibe"], ["vibe", "vibe"],
+    ["deepseek-pi", "pi"], ["pi", "pi"], ["glm", "pi"], ["kimi", "pi"], ["devin", "devin"],
   ])("resume keeps the %s prefix and recorded settings via harness %s", async (prefix, harness) => {
     const oldId = `${prefix}-0123456789ab`;
     const model = harness === "pi" ? "previous-provider/previous-model" : "previous-model";

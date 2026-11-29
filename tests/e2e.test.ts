@@ -80,7 +80,7 @@ function newProject(name: string): string {
 
 interface Launched { sessionId: string; ownerToken: string; tmuxSession: string; projectPath: string }
 const launch = async (project: string, task: string, ...extra: string[]) =>
-  JSON.parse(await run("launch", "kimi", "--task", task, "--project", project, ...extra)) as Launched;
+  JSON.parse(await run("launch", "kimi-code", "--task", task, "--project", project, ...extra)) as Launched;
 
 interface Waited { sessionId: string; status: string; reason?: string; evidence?: { summaryBytes: number; check?: { exitCode: number | null } } }
 const wait = async (id: string) => JSON.parse(await run("wait", id, "--timeout", "40")) as Waited;
@@ -130,7 +130,7 @@ test.concurrent("launch, wait, check, kill, resume, a second task, kill", async 
   const marker = crypto.randomUUID();
   const first = await launch(project, `[fake:remember=${marker}] first round`, "--check", 'grep -rq "fake-agent summary" .ahelpa');
   const id = first.sessionId;
-  expect(id).toMatch(/^kimi-[0-9a-f]{12}$/);
+  expect(id).toMatch(/^kimi-code-[0-9a-f]{12}$/);
   expect(first.ownerToken).toMatch(/^[0-9a-f]{32}$/);
   expect([first.tmuxSession, first.projectPath]).toEqual([id, project]);
   // The helper is in the private tmux server and nowhere else.

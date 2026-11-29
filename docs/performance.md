@@ -18,7 +18,7 @@ Between "wrote the result" and "`wait` returned", two things happen. First, the 
 
 Set 2026-11-06.
 
-- **Startup reference: 4.5 s** for `launch` to return. A name that stays above **6 s** may have regressed and is worth investigating. Some names start faster by design (`deepseek-pi`, `kimi`).
+- **Startup reference: 4.5 s** for `launch` to return. A name that stays above **6 s** may have regressed and is worth investigating. Some names start faster by design (`deepseek-pi`, `kimi-code`).
 - **Daemon poll period: about 3 s**, measured by how `wait` returns cluster. A finished helper is then noticed at most one poll after it exits. The poll period must not grow with session history.
 
 ## How to measure
@@ -37,14 +37,14 @@ bash scripts/startup-bench.sh --project /path/to/trusted/repo
 
 ## Latest results (2026-11-07)
 
-Median seconds over 3 runs, with each name's default model. The trivial task is the one above. `gemini`, `mistral`, `deepseek` and `deepseek-pi` were measured on v0.12.0, after they moved to their own TUIs; `claude`, `codex` and `kimi` come from the earlier run that day, after the poll fix.
+Median seconds over 3 runs, with each name's default model. The trivial task is the one above. `gemini`, `mistral`, `deepseek` and `deepseek-pi` were measured on v0.12.0, after they moved to their own TUIs; `claude`, `codex` and `kimi-code` (then named `kimi`) come from the earlier run that day, after the poll fix.
 
 | Name | `launch` returned | Wrote the result | `wait` returned |
 | --- | --- | --- | --- |
 | `claude` | 4.3 | 8.4 | 12.3 |
 | `codex` | 5.0 | 11.8 | 15.3 |
 | `gemini` | 2.4 | 16.6 | 40.8 |
-| `kimi` | 2.9 | 10.3 | 15.3 |
+| `kimi-code` | 2.9 | 10.3 | 15.3 |
 | `mistral` | 4.5 | 7.2 | 15.3 |
 | `deepseek` | 4.4 | 10.7 | 15.4 |
 | `deepseek-pi` | 1.9 | 5.3 | 9.3 |
@@ -91,7 +91,7 @@ All runs succeeded. The `wait` returns cluster at multiples of the daemon's poll
   | `claude` | 4.4 | 7.8 | 11.0 |
   | `codex` | 5.0 | 12.9 | 19.6 |
   | `gemini` | 4.1 | 21.2 | 30.5 |
-  | `kimi` | 2.9 | 14.6 | 20.5 |
+  | `kimi-code` | 2.9 | 14.6 | 20.5 |
   | `mistral` | 4.9 | 13.6 | 20.4 |
   | `deepseek` | 4.4 | 7.7 | 10.6 |
   | `deepseek-pi` | 0.8 | 4.1 | 10.0 |

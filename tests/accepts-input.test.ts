@@ -55,7 +55,7 @@ const MUST_REFUSE: Record<string, Record<string, string>> = {
       "", "  Enter to select · Esc to cancel",
     ].join("\n"),
   },
-  kimi: {
+  "kimi-code": {
     "command approval": [
       "✨ Please read and complete the task described in /tmp/ahelpa-task-kimi.md.",
       "● I'll clean the build output.", "▶ Run this command?", "1. Approve once", "2. Approve for this session", "↵ confirm",
@@ -78,7 +78,7 @@ const READY: Record<string, Record<string, string>> = {
       ...longReply, "", "────────────────", "❯ ", "────────────────", "  ⏵⏵ bypass permissions on (shift+tab to cycle)",
     ].join("\n"),
   },
-  kimi: {
+  "kimi-code": {
     "empty composer after a reply": [
       "✨ Please read and complete the task described in /tmp/ahelpa-task-kimi.md.",
       "● Used Write (.ahelpa/kimi-x/summary.md) · 12 lines", "● Summary written to .ahelpa/kimi-x/summary.md.",

@@ -73,21 +73,21 @@ describe("launch profiles", () => {
   });
 
   test("Kimi keeps the native CLI defaults without a role", () => {
-    const resolved = resolveLaunchProfile(getDriver("kimi"), {});
+    const resolved = resolveLaunchProfile(getDriver("kimi-code"), {});
     expect(resolved.role).toBeUndefined();
     expect(resolved.model).toBeUndefined();
     expect(resolved.effort).toBeUndefined();
   });
 
   test("Kimi preserves explicit options for its driver to handle", () => {
-    expect(resolveLaunchProfile(getDriver("kimi"), { model: "configured-model", effort: "high" })).toEqual({
+    expect(resolveLaunchProfile(getDriver("kimi-code"), { model: "configured-model", effort: "high" })).toEqual({
       model: "configured-model", effort: "high",
     });
   });
 
   test.each(["worker", "advisor"])("Kimi rejects the %s role", (role) => {
-    expect(() => resolveLaunchProfile(getDriver("kimi"), { role }))
-      .toThrow("kimi does not support helper roles");
+    expect(() => resolveLaunchProfile(getDriver("kimi-code"), { role }))
+      .toThrow("kimi-code does not support helper roles");
   });
 
   test("a role typo is rejected instead of silently selecting the driver default", () => {

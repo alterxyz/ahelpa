@@ -306,7 +306,7 @@ describe("launch", () => {
     await $`git -C ${TEST_PROJECT} init -q`.quiet();
     await $`git -C ${TEST_PROJECT} -c user.email=t@t -c user.name=t commit -q --allow-empty -m init`.quiet();
     db = new StateDB(TEST_DB);
-    const plan = planLaunch({ db, agentType: "kimi", task: "isolated", projectPath: TEST_PROJECT, parentId: "test-parent", worktree: true });
+    const plan = planLaunch({ db, agentType: "kimi-code", task: "isolated", projectPath: TEST_PROJECT, parentId: "test-parent", worktree: true });
     spyOn(Tmux, "create").mockRejectedValue(new Error("tmux create failed"));
 
     try {
@@ -399,7 +399,7 @@ describe("launch", () => {
     { agentType: "codex", role: undefined, expectedRole: "worker", model: "gpt-6-astra", effort: "medium" },
     { agentType: "claude-code", role: undefined, expectedRole: "advisor", model: "claude-fable-5-2", effort: "medium" },
     { agentType: "claude-code", role: "worker" as const, expectedRole: "worker", model: "claude-sonnet-5-5", effort: "high" },
-    { agentType: "kimi", role: undefined, expectedRole: undefined, model: undefined, effort: undefined },
+    { agentType: "kimi-code", role: undefined, expectedRole: undefined, model: undefined, effort: undefined },
   ])("launch persists and returns the effective $agentType profile ($role)", async ({ agentType, role, expectedRole, model, effort }) => {
     mkdirSync(TEST_PROJECT, { recursive: true });
     db = new StateDB(TEST_DB);
@@ -548,13 +548,13 @@ describe("launch", () => {
 
     const result = await launch({
       db,
-      agentType: "kimi",
+      agentType: "kimi-code",
       task: "echo hello",
       projectPath: TEST_PROJECT,
       parentId: "test-parent",
     });
 
-    expect(result.sessionId).toMatch(/^kimi-/);
+    expect(result.sessionId).toMatch(/^kimi-code-/);
     expect(db.getSession(result.sessionId)?.agentResumeId)
       .toBe("session_bce9aed7-8ee0-42ba-8ee8-5326e673db72");
     expect(sendKeysSpy).toHaveBeenCalledTimes(1);
@@ -586,7 +586,7 @@ describe("launch", () => {
 
     const result = await launch({
       db,
-      agentType: "kimi",
+      agentType: "kimi-code",
       task: "echo hello",
       projectPath: TEST_PROJECT,
       parentId: "test-parent",
@@ -610,7 +610,7 @@ describe("launch", () => {
 
     const plan = planLaunch({
       db,
-      agentType: "kimi",
+      agentType: "kimi-code",
       task: "echo hello",
       projectPath: TEST_PROJECT,
       parentId: "test-parent",
@@ -634,7 +634,7 @@ describe("launch", () => {
     db = new StateDB(TEST_DB);
     const plan = planLaunch({
       db,
-      agentType: "kimi",
+      agentType: "kimi-code",
       task: "echo hello",
       projectPath: TEST_PROJECT,
       parentId: "test-parent",
@@ -685,7 +685,7 @@ describe("launch", () => {
     db = new StateDB(TEST_DB);
     const plan = planLaunch({
       db,
-      agentType: "kimi",
+      agentType: "kimi-code",
       task: "new task",
       projectPath: TEST_PROJECT,
       parentId: "test-parent",

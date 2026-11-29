@@ -1,6 +1,6 @@
 # Pi
 
-Public names: `deepseek-pi` (the `pi` nickname uses the same profile and prefix) and `glm`.
+Public names: `deepseek-pi` (the `pi` nickname uses the same profile and prefix), `glm`, and `kimi`.
 
 The `deepseek-pi` type is the official DeepSeek API backup for the subscription-first `deepseek` route (see [names](names.md)). Install `@earendil-works/pi-coding-agent` ≥ 1.4.0 (a Node.js program). Configure DeepSeek in CC-Switch and sync it to Pi so provider `cc-switch-deep-seek` exists. The terminal driver is tested with 1.5.0; 1.4.0 and newer are accepted, older releases are refused with an upgrade message. `ahelpa doctor deepseek-pi` checks installed metadata without executing the CLI or reading credentials; authentication remains unknown until launch.
 
@@ -22,6 +22,18 @@ The route is the OpenCode Go plan (a flat-rate plan with 5-hour, 7-day and month
 There is no fallback entry. A used-up plan window has not been observed yet (2026-11-18); if the provider answers 429, Pi reports `Pi: rate limited (429)` and the host decides what to use next. Only `high` has been run; `low` and `max` come from the provider's model list.
 
 Verified 2026-11-18 with Pi 1.5.2 and magpie 0.1.4501: a launch with this model reached the composer, the footer read `opencode-go/glm-5.3 • high`, and a trivial task finished with `[AHELPA:DONE]`. Observed the same day: `magpie provider test opencode-go` reported HTTP 400 for another plan model ("hosted outside Europe and the United States"; the response says to select Global under the OpenCode console's privacy regions, not tried); `glm-5.3` answered without that setting. Also observed 2026-11-18: asked which model it is, the model answers "GLM-4.6" (an observation only; no cause is recorded). In the terms of [Helper backends](../../docs/backends.md) this is a model / gateway layer on the existing Pi driver, not a new helper backend.
+
+## The `kimi` name: Kimi K3 through Tokener
+
+`kimi` (no nicknames) is a third public name on this same Pi driver, with the same limits as `glm`: launch and resume reject `--safe`, runtime `ahelpa model` switching is unsupported, and `--model <provider>/<model>` and `--effort` select at launch only. `worker` (default) and `reviewer` both use `magpie/tokener/kimi-k3` / `high`; the catalog offers efforts `low`, `high`, `max`; there is no `advisor`. New session IDs start with `kimi-`.
+
+Until 2026-11-22 the public name `kimi` launched Kimi Code CLI; that helper is now `kimi-code` (see [kimi.md](kimi.md)). Stored Kimi Code records keep the harness ID `kimi`, so they still resume with Kimi Code CLI even though their IDs also start with `kimi-`.
+
+The route is Tokener, a pay-as-you-go API, reached through the same local magpie gateway as `glm`. Prerequisites: Pi ≥ 1.4.0 and Node.js; Tokener added as a provider in magpie; Pi connected in magpie so `pi --list-models kimi` shows `magpie  tokener/kimi-k3`; magpie running. magpie also lists other Kimi K3 routes (`auto/kimi-k3`, `opencode-go/kimi-k3`, `devin/kimi-k3-1-pro`); pass one with `--model` to use it, but `auto/kimi-k3` and `opencode-go/kimi-k3` offer only `--effort max`, so the default `high` is refused at startup there.
+
+There is no fallback entry: if Tokener fails, Pi reports the reason (for example `Pi: authentication failed (401|403)` or `Pi: rate limited (429)`) and the host decides what to use next.
+
+Verified 2026-11-22 with Pi 1.6.0 and magpie 0.1.4674: launch reached the composer and the footer read `(magpie) tokener/kimi-k3 • high`; a trivial task finished with `[AHELPA:DONE]`; on `/quit` Pi printed its session UUID, which ahelpa recorded; `resume` reopened the conversation and the model recalled the previous turn's answer without reading files. Pi's footer put that trivial first turn at about $0.14 (38k input tokens, 74k cache reads), so Tokener is not a flat-rate plan: keep briefs and attached context lean. Only `high` has been run; `low` and `max` come from magpie's model list.
 
 ## Terminal and permissions
 

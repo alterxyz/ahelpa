@@ -51,9 +51,9 @@ export const HELPER_NAMES: readonly HelperName[] = [
     fallback: [],
   },
   {
-    name: "kimi", aliases: [], harnessId: "kimi",
-    driver: { ...kimiDriver, name: "kimi", sessionPrefix: "kimi" },
-    purpose: "Tasks with Kimi's configured model.",
+    name: "kimi-code", aliases: [], harnessId: "kimi",
+    driver: { ...kimiDriver, name: "kimi-code", sessionPrefix: "kimi-code" },
+    purpose: "Tasks with Kimi Code CLI's configured model.",
     harnessName: "Kimi Code CLI", route: "Kimi subscription",
     prerequisites: "Install Kimi Code CLI and configure its subscription sign-in and model.",
     fallback: [],
@@ -123,6 +123,26 @@ export const HELPER_NAMES: readonly HelperName[] = [
     purpose: "GLM tasks through the OpenCode Go plan.",
     harnessName: "Pi Coding Agent", route: "OpenCode Go plan through the local magpie gateway",
     prerequisites: "Install Pi >= 1.4.0 and Node.js; add OpenCode Go as a provider in magpie and connect Pi so provider magpie lists opencode-go/glm-5.3; keep magpie running.",
+    fallback: [],
+  },
+  // Took the public name kimi from Kimi Code CLI (now kimi-code) on 2026-11-22; stored
+  // kimi records keep resolving to Kimi Code CLI through their harness ID.
+  {
+    name: "kimi", aliases: [], harnessId: "pi",
+    driver: {
+      ...piDriver, name: "kimi", sessionPrefix: "kimi",
+      modelCatalog: {
+        models: [{ name: "magpie/tokener/kimi-k3", efforts: ["low", "high", "max"], defaultEffort: "high" }],
+        effortNote: "--model <provider>/<model> overrides the Tokener model; --effort support is model-dependent and verified at startup. Runtime model switching and --safe are not supported.",
+      },
+      launchProfiles: { defaultRole: "worker", profiles: {
+        worker: { model: "magpie/tokener/kimi-k3", effort: "high" },
+        reviewer: { model: "magpie/tokener/kimi-k3", effort: "high" },
+      } },
+    },
+    purpose: "Kimi K3 tasks through Tokener.",
+    harnessName: "Pi Coding Agent", route: "Tokener through the local magpie gateway",
+    prerequisites: "Install Pi >= 1.4.0 and Node.js; add Tokener as a provider in magpie and connect Pi so provider magpie lists tokener/kimi-k3; keep magpie running.",
     fallback: [],
   },
   {

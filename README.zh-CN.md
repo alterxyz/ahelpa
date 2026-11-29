@@ -85,22 +85,23 @@ Helper 会在自己的 tmux session 中运行，拥有独立上下文。它读�
 | `claude` | 分析、方案、审阅，以及目标明确的执行。 |
 | `codex` | 实现、调试和验证代码改动。 |
 | `gemini` | 面向人的文字、发散构思和策略草案。 |
-| `kimi` | 使用 Kimi 完成文件驱动的持续任务。 |
+| `kimi-code` | 使用 Kimi Code CLI 配置的模型完成文件驱动的持续任务。 |
 | `mistral` | 使用 Mistral 处理有明确验收标准的任务。 |
 | `deepseek` | 优先使用订阅完成 DeepSeek 任务。 |
 | `deepseek-pi` | 需要 API 路线时作为 DeepSeek 的备份。 |
 | `glm` | 通过 OpenCode Go 套餐运行 GLM 任务。 |
+| `kimi` | 通过 Tokener 运行 Kimi K3 任务。 |
 | `devin` | 低优先级选项：通过 Devin 账号用 SWE-2 Flash 完成规格明确的小任务。 |
 
 小名、实际后端、默认模型、登录前提和回退策略见[名字目录](skill/references/names.md)，或运行 `ahelpa models`。回退由 host 决定，运行时不会自动切换。
 
-按任务选角色：`claude` 默认 `advisor`，执行可选 `worker`，只读审阅可选 `reviewer`。其他名字支持 `worker` 和 `reviewer`，`kimi` 除外。显式 `--model` 和 `--effort` 覆盖对应默认值；`resume` 沿用已记录设置。
+按任务选角色：`claude` 默认 `advisor`，执行可选 `worker`，只读审阅可选 `reviewer`。其他名字支持 `worker` 和 `reviewer`，`kimi-code` 除外。显式 `--model` 和 `--effort` 覆盖对应默认值；`resume` 沿用已记录设置。
 
 ## 命令速览
 
 | 命令 | 用途 |
 | --- | --- |
-| `launch <type> (--task "..." \| --file <path>) [--role <role>] [--check "<cmd>"] [--scope "<globs>"] [--after <id>] [--unblind] [--job <id>] [--worktree] [--parent <id>] [--safe] [--model <model>] [--effort <level>]` | 启动 helper（`claude`、`codex`、`kimi`、`deepseek-pi`、`gemini`、`mistral`、`deepseek` 或 `glm`）；`--after` 串联前后手，显式 `--role reviewer` 增加盲审和目标证据；`--scope` 把给定 glob 之外的改动记入 `wait` 证据 |
+| `launch <type> (--task "..." \| --file <path>) [--role <role>] [--check "<cmd>"] [--scope "<globs>"] [--after <id>] [--unblind] [--job <id>] [--worktree] [--parent <id>] [--safe] [--model <model>] [--effort <level>]` | 启动 helper（`claude`、`codex`、`kimi-code`、`deepseek-pi`、`gemini`、`mistral`、`deepseek`、`glm`、`kimi` 或 `devin`）；`--after` 串联前后手，显式 `--role reviewer` 增加盲审和目标证据；`--scope` 把给定 glob 之外的改动记入 `wait` 证据 |
 | `wait (<id...> \| --job <id>) [--all] [--timeout <s>]` | 阻塞等待 helper settle 或超时 |
 | `check [--parent <id>] [--job <id>]` | 非阻塞状态查询，做 inline refresh 并显示与调用方的关系 |
 | `models [agent]` | 列出启动时可选的模型 |
@@ -122,7 +123,7 @@ Helper 会在自己的 tmux session 中运行，拥有独立上下文。它读�
 | `install-skill [--source <repo-or-path>]` | 为 Codex、Claude Code 和 Kimi Code CLI target 全局 hard-copy 安装 skill |
 | `version` | 显示已安装 runtime 版本 |
 
-Kimi 支持完整的持久工作流，包括 `launch`、`wait`、`send`/`task`、`capture`、`kill` 和 `resume`。ahelpa 会设置 `KIMI_CODE_NO_AUTO_UPDATE=1`，避免 CLI 自更新中断持久 tmux session。默认不要传 `--model`，让 Kimi 使用其 `config.toml` 中的默认模型；如果传入，值必须与该配置中已有的完整 alias 精确匹配。Kimi 会在收到第一条任务消息后创建 `session_*` ID；ahelpa 会捕获它，之后通过 `kimi --session` 恢复对话。Kimi 不支持 `--effort`，也不支持通过 `ahelpa model` 在运行中切换模型。`[AHELPA:DONE]` 之后，旧 helper 仍在 draining 时 `resume` 会被拒绝；可等待 `check` 显示 `idle` 且终端已回收，或显式 `kill` 后再恢复。已完成及旧版 dead 记录只要带有 resume token，就能在 `clean` 前恢复；launch 时的 `--safe` 姿态会在 resume 时自动继承，而 `resume --safe` 可以把旧的默认姿态记录安全升级。所谓持久对话，是用 Kimi 原生 session ID 在新 tmux session 中恢复，不是让原 tmux 永久存活。
+`kimi-code`（Kimi Code CLI；2026-11-22 之前叫 `kimi`，这个名字现在在 Pi 上跑 Kimi K3）支持完整的持久工作流，包括 `launch`、`wait`、`send`/`task`、`capture`、`kill` 和 `resume`。ahelpa 会设置 `KIMI_CODE_NO_AUTO_UPDATE=1`，避免 CLI 自更新中断持久 tmux session。默认不要传 `--model`，让 Kimi 使用其 `config.toml` 中的默认模型；如果传入，值必须与该配置中已有的完整 alias 精确匹配。Kimi 会在收到第一条任务消息后创建 `session_*` ID；ahelpa 会捕获它，之后通过 `kimi --session` 恢复对话。Kimi 不支持 `--effort`，也不支持通过 `ahelpa model` 在运行中切换模型。`[AHELPA:DONE]` 之后，旧 helper 仍在 draining 时 `resume` 会被拒绝；可等待 `check` 显示 `idle` 且终端已回收，或显式 `kill` 后再恢复。已完成及旧版 dead 记录只要带有 resume token，就能在 `clean` 前恢复；launch 时的 `--safe` 姿态会在 resume 时自动继承，而 `resume --safe` 可以把旧的默认姿态记录安全升级。所谓持久对话，是用 Kimi 原生 session ID 在新 tmux session 中恢复，不是让原 tmux 永久存活。
 
 ## 运行时布局
 
@@ -148,7 +149,7 @@ Helper 终端回收后，已完成会话仍保留状态、日志和恢复信息�
 
 ## 安全姿态
 
-Helper 默认以 host process 相同的本地用户权限运行。请用 `--project` 收窄工作目录，在支持时用 `--safe` 省略或收窄默认 danger flags；风险任务优先放到 git worktree；不要把 secret 放进任务 prompt 或结果 artifact。`gemini`、`mistral`、`deepseek`、`deepseek-pi` 和 `glm` 拒绝 `--safe`，以完整本地权限运行。Kimi 首次在某个目录启动时，ahelpa 会自动选择 **Trust and continue**；该信任会持久保存在 Kimi 中，并允许项目 MCP server。无论是否使用 `--safe` 都会执行这一步。对于 Kimi，`--safe` 只会省略 `--yolo` 并恢复原生审批，它不是 sandbox。在 Codex 0.163+ 上，ahelpa 同样会应答一次性的 "Folder access" 提示（信任 git 仓库根目录），无论是否使用 `--safe`，Codex 会保留该信任。更多细节见 [安全说明](docs/zh-CN/security.md)。
+Helper 默认以 host process 相同的本地用户权限运行。请用 `--project` 收窄工作目录，在支持时用 `--safe` 省略或收窄默认 danger flags；风险任务优先放到 git worktree；不要把 secret 放进任务 prompt 或结果 artifact。`gemini`、`mistral`、`deepseek`、`deepseek-pi`、`glm`、`kimi` 和 `devin` 拒绝 `--safe`，以完整本地权限运行。Kimi Code（`kimi-code`）首次在某个目录启动时，ahelpa 会自动选择 **Trust and continue**；该信任会持久保存在 Kimi 中，并允许项目 MCP server。无论是否使用 `--safe` 都会执行这一步。对于 Kimi，`--safe` 只会省略 `--yolo` 并恢复原生审批，它不是 sandbox。在 Codex 0.163+ 上，ahelpa 同样会应答一次性的 "Folder access" 提示（信任 git 仓库根目录），无论是否使用 `--safe`，Codex 会保留该信任。更多细节见 [安全说明](docs/zh-CN/security.md)。
 
 ## 开发
 

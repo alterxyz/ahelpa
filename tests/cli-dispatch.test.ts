@@ -402,7 +402,7 @@ describe("cli dispatch", () => {
   });
 
   test.each([
-    ["claude-code", "normal"], ["codex", "advisor"], ["kimi", "worker"],
+    ["claude-code", "normal"], ["codex", "advisor"], ["kimi-code", "worker"],
   ])("rejects unsupported %s role %s before creating a terminal", async (agent, role) => {
     db = new StateDB(TEST_DB);
     mkdirSync(TEST_PROJECT, { recursive: true });

@@ -21,7 +21,7 @@ import { shellEscape } from "../src/shell";
 // A session in a linked git worktree keeps its results in the main checkout, so
 // `git worktree remove` cannot take them. Every fixture lives under the real
 // path of the system tmpdir: the main checkout is reported as a realpath.
-const AGENTS = ["claude-code", "codex", "kimi"];
+const AGENTS = ["claude-code", "codex", "kimi-code"];
 const HOOK_AGENTS = ["claude-code", "codex"];
 const TASK_PREFIX = "Please read and complete the task described in fixture";
 const READY = "Response complete\n\n› \n\n  GPT-6.1-Sol · ~/proj\n  ? for shortcuts";
@@ -125,7 +125,7 @@ describe("--worktree keeps its results in the source repository", () => {
       expect(readFileSync(settings, "utf8")).toContain(dir);
     }
     if (agent === "codex") expect(create.mock.calls[0][1]).toContain(notifyDir(dir));
-    if (agent !== "kimi") {
+    if (agent !== "kimi-code") {
       // The hook writer accepts the main checkout's session directory.
       writeTurnHook(dir, agent, JSON.stringify(agent === "codex"
         ? { type: "agent-turn-complete", "thread-id": "main", "turn-id": "one", "input-messages": [TASK_PREFIX] }

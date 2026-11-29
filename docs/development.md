@@ -173,7 +173,7 @@ The run is isolated from the user's session: a `tmux` wrapper puts every call on
 
 ## Closure Gate
 
-The closure gate runs tests, typechecks, and a build, then tests the compiled `dist/ahelpa` binary with the selected drivers. It exercises Claude's default advisor and explicit worker separately, followed by Codex's default worker. The live Kimi scenario bills a metered provider and runs only with `AHELPA_GATE_KIMI=1`. The first three scenarios verify the exact role/model/effort returned by launch and persisted in check, using separate result markers and evidence directories. Codex and Kimi use the stable `tests/fixtures/closure` workspace; Claude Code uses the repository root. Tasks permit only the assigned task file and result directory.
+The closure gate runs tests, typechecks, and a build, then tests the compiled `dist/ahelpa` binary with the selected drivers. It exercises Claude's default advisor and explicit worker separately, followed by Codex's default worker. The live Kimi Code (`kimi-code`) scenario bills a metered provider and runs only with `AHELPA_GATE_KIMI=1`. The first three scenarios verify the exact role/model/effort returned by launch and persisted in check, using separate result markers and evidence directories. Codex and Kimi use the stable `tests/fixtures/closure` workspace; Claude Code uses the repository root. Tasks permit only the assigned task file and result directory.
 
 The gate assigns private `AHELPA_HOME` and `AHELPA_TMP_DIR` roots, so its SQLite state, daemon, archives, FIFOs, and task files do not interfere with active ahelpa sessions. Helper CLIs retain their normal OS home and authentication.
 
@@ -190,7 +190,7 @@ For each driver, the gate requires:
 
 Timeouts, echoed task text, and account errors fail the gate. Logs are retained for diagnosis, including when the daemon has already reclaimed tmux. Failed checks also attempt to kill only the helper launched by that run. The printed evidence directory contains the summaries and command results. The gate copies its result directories into that evidence directory before removing its own fixture handoff files, and stops only its isolated daemon.
 
-Kimi (`AHELPA_GATE_KIMI=1`) also complete a second task after `kill` and `resume`. The gate requires a retained native session ID, a resumed helper waiting in `needs_attention`, and a new summary containing the context marker remembered from the first turn.
+Kimi Code (`kimi-code`, `AHELPA_GATE_KIMI=1`) also complete a second task after `kill` and `resume`. The gate requires a retained native session ID, a resumed helper waiting in `needs_attention`, and a new summary containing the context marker remembered from the first turn.
 
 To verify an installed binary with the same checks, set an absolute executable path:
 

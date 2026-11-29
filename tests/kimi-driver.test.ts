@@ -66,7 +66,7 @@ const v2Composer = [
 
 describe("Kimi driver", () => {
   test("reads Kimi Code 2.x generation and settled turns", () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const working = `${v2Turn}\n ⠇ thinking…\n  ⠇ Working…\n${v2Composer}`;
     const settled = `${v2Turn}\n ● Used Write (/tmp/summary.md) · 1 line\n ● [AHELPA:DONE]\n${v2Composer}`;
 
@@ -81,7 +81,7 @@ describe("Kimi driver", () => {
   test.each(["prepareForTask", "prepareForResume"] as const)("%s ignores activity and attention text inside help payloads", async (method) => {
     const output = "│ Session: session_payload │\n✨ Task\n● [AHELPA:NEED_HELP:review,working...,Review your answer before submit,Trust this folder?,Don't trust]\n│ > │";
     const runtime = runtimeProbe([output]);
-    await getDriver("kimi")[method]!("kimi-payload", runtime);
+    await getDriver("kimi-code")[method]!("kimi-payload", runtime);
     expect(runtime.captures).toHaveLength(1);
     expect(runtime.sent).toEqual([]);
     expect(runtime.keys).toEqual([]);
@@ -91,21 +91,21 @@ describe("Kimi driver", () => {
     const beforeOutput = "│ Session: session_payload │\n✨ Task\n● [AHELPA:NEED_HELP:review]\n│ > │";
     const afterOutput = beforeOutput.replace("NEED_HELP:review]", "NEED_HELP:review,working...]");
     const runtime = runtimeProbe([afterOutput]);
-    expect(await getDriver("kimi").afterTaskSubmitted("kimi-payload", runtime, { beforeOutput })).toBe(false);
+    expect(await getDriver("kimi-code").afterTaskSubmitted("kimi-payload", runtime, { beforeOutput })).toBe(false);
     expect(runtime.captures).toHaveLength(10);
   });
 
   test("a resume hint inside a help payload is not session metadata", () => {
-    expect(getDriver("kimi").extractResumeToken!("[AHELPA:NEED_HELP:To resume this session: kimi -r session_fake]")).toBeNull();
+    expect(getDriver("kimi-code").extractResumeToken!("[AHELPA:NEED_HELP:To resume this session: kimi -r session_fake]")).toBeNull();
   });
   test("is registered with its own session prefix", () => {
-    const driver = getDriver("kimi");
-    expect(driver.name).toBe("kimi");
-    expect(driver.sessionPrefix).toBe("kimi");
+    const driver = getDriver("kimi-code");
+    expect(driver.name).toBe("kimi-code");
+    expect(driver.sessionPrefix).toBe("kimi-code");
   });
 
   test("launches persistent Kimi Code in Never Ask mode by default", () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const command = driver.buildLaunchCommand({ cwd: "/tmp/project with spaces/it's ok" });
 
     expect(command).toContain("cd '/tmp/project with spaces/it'\\''s ok'");
@@ -115,7 +115,7 @@ describe("Kimi driver", () => {
   });
 
   test("safe launch and resume use Ask When Needed, not the config default", () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const launch = driver.buildLaunchCommand({ cwd: "/tmp/project", safe: true });
     const resume = driver.buildResumeCommand!({
       cwd: "/tmp/project",
@@ -133,7 +133,7 @@ describe("Kimi driver", () => {
   });
 
   test("safe mode grants a result directory outside the project", () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const outside = { cwd: "/tmp/wt", sessionId: "kimi-x", deliveryDir: "/tmp/main/.ahelpa/kimi-x" };
 
     expect(driver.buildLaunchCommand({ ...outside, safe: true })).toContain("--add-dir '/tmp/main/.ahelpa/kimi-x'");
@@ -143,7 +143,7 @@ describe("Kimi driver", () => {
   });
 
   test("passes a configured model alias and rejects unsupported effort", () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const command = driver.buildLaunchCommand({ cwd: "/tmp/project", model: "review-model" });
 
     expect(command).toContain("--model 'review-model'");
@@ -152,7 +152,7 @@ describe("Kimi driver", () => {
   });
 
   test("extracts the session ID from the welcome panel and exit hint", () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const output = [
       "Welcome to Kimi Code!",
       "Directory: /tmp/project",
@@ -169,7 +169,7 @@ describe("Kimi driver", () => {
   });
 
   test("accepts the first-run trust prompt and waits for the boxed input", async () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const runtime = runtimeProbe([
       [
         "  Trust this folder?",
@@ -196,7 +196,7 @@ describe("Kimi driver", () => {
   });
 
   test("fails readiness when trust never reaches the input prompt", async () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const runtime = runtimeProbe([
       "  Trust this folder?\n   ❯ Trust and continue\n     Exit",
     ]);
@@ -208,7 +208,7 @@ describe("Kimi driver", () => {
   });
 
   test("resume readiness ignores old generation signals before a newer prompt", async () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const runtime = runtimeProbe([
       [
         "✨ Earlier turn",
@@ -229,7 +229,7 @@ describe("Kimi driver", () => {
       `${workingWithComposer}\n● [AHELPA:DONE]\n│ > │`,
     ]);
 
-    await getDriver("kimi")[prepare]!("kimi-working", runtime);
+    await getDriver("kimi-code")[prepare]!("kimi-working", runtime);
 
     expect(runtime.captures).toHaveLength(2);
     expect(runtime.sent).toEqual([]);
@@ -238,14 +238,14 @@ describe("Kimi driver", () => {
   test("a visible composer does not make an approval panel ready for another task", async () => {
     const runtime = runtimeProbe([`${workingWithComposer}\n▶ Run this command?\n1. Approve once\n│ > │`]);
 
-    await expect(getDriver("kimi").prepareForResume!("kimi-approval", runtime))
+    await expect(getDriver("kimi-code").prepareForResume!("kimi-approval", runtime))
       .rejects.toThrow("did not reach its input prompt");
     expect(runtime.captures).toHaveLength(30);
     expect(runtime.sent).toEqual([]);
   });
 
   test("waits until the first message creates a Kimi session", async () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const runtime = runtimeProbe([
       "Welcome to Kimi Code!\n│  Session:   │\n│ >   │",
       "Welcome to Kimi Code!\n│  Session:   session_abc-123   │\n✨ task\n● working",
@@ -260,7 +260,7 @@ describe("Kimi driver", () => {
   });
 
   test("waits for a new resumed turn instead of accepting an old DONE", async () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const oldTurn = [
       "│  Session:   session_abc-123   │",
       "✨ First task",
@@ -279,7 +279,7 @@ describe("Kimi driver", () => {
   });
 
   test("accepts an approval answer that resumes generation inside the same turn", async () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const waiting = [
       "│  Session:   session_abc-123   │",
       "✨ Inspect the repository",
@@ -310,13 +310,13 @@ describe("Kimi driver", () => {
   ])("does not mistake unchanged work or a historical response for a new submission", async (beforeOutput) => {
     const runtime = runtimeProbe([beforeOutput]);
 
-    expect(await getDriver("kimi").afterTaskSubmitted("kimi-test", runtime, { beforeOutput }))
+    expect(await getDriver("kimi-code").afterTaskSubmitted("kimi-test", runtime, { beforeOutput }))
       .toBe(false);
     expect(runtime.captures).toHaveLength(10);
   });
 
   test("accepts a question answer that resumes generation inside the same turn", async () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const waiting = [
       "│  Session:   session_abc-123   │",
       "✨ Inspect the repository",
@@ -339,7 +339,7 @@ describe("Kimi driver", () => {
   });
 
   test("accepts an approval answer that completes before generation is sampled", async () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const waiting = [
       "│  Session:   session_abc-123   │",
       "✨ Inspect the repository",
@@ -359,7 +359,7 @@ describe("Kimi driver", () => {
   });
 
   test("recognizes a repeated identical turn after the old settled capture slides away", async () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const repeatedTask = "✨ Repeat this exact task";
     const before = [
       "│  Session:   session_abc-123   │",
@@ -385,7 +385,7 @@ describe("Kimi driver", () => {
   });
 
   test("detects generation, attention panels, returned-prompt, and booting activity", () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const task = "Please read and complete the task described in /tmp/ahelpa-task.md.";
     const prompt = "│ >                                                                          │";
 
@@ -452,7 +452,7 @@ describe("Kimi driver", () => {
   });
 
   test("keeps the captured Kimi turn working while its moon spinner precedes the composer", () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     expect(driver.detectActivity(workingWithComposer)).toBe("working");
     expect(driver.detectStatus(workingWithComposer)).toBe("running");
   });
@@ -463,18 +463,18 @@ describe("Kimi driver", () => {
     "▶ Run this command?\n1. Approve once",
     "▶ question\n▶ ? Which option?\n1. One\nesc cancel",
   ])("a newer stop signal ends generation despite the persistent composer", (stop) => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     expect(driver.detectActivity(`${workingWithComposer}\n${stop}\n│ > │`)).toBe("idle");
     expect(driver.detectActivity(`${workingWithComposer}\n${stop}\n🌕\n│ > │`)).toBe("working");
   });
 
   test("a later assistant response can retire an old generation signal", () => {
-    expect(getDriver("kimi").detectActivity("✨ Task\n🌗 Retrying (2/3)\n● Earlier response\n│ > │"))
+    expect(getDriver("kimi-code").detectActivity("✨ Task\n🌗 Retrying (2/3)\n● Earlier response\n│ > │"))
       .toBe("idle");
   });
 
   test("tool progress and results are not a returned assistant response", () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     expect(driver.detectActivity("✨ Task\n🌘\n● Used Write (/tmp/result.md) · 1 line\n│ > │"))
       .toBe("working");
     expect(driver.detectActivity("✨ Task\n● Using Write (/tmp/result.md)\n● Preparing the report\n│ > │"))
@@ -482,7 +482,7 @@ describe("Kimi driver", () => {
   });
 
   test("ignores a completed sentinel from an earlier resumed turn", () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const resumed = [
       "✨ First turn",
       "● [AHELPA:DONE]",
@@ -496,7 +496,7 @@ describe("Kimi driver", () => {
   });
 
   test("exits gracefully and reports unsupported runtime model switching", async () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const runtime = runtimeProbe();
 
     await driver.gracefulExit("kimi-test", runtime);
@@ -506,9 +506,9 @@ describe("Kimi driver", () => {
   });
 
   test("advertises dynamic model aliases without inventing a static catalog", () => {
-    const text = renderModelsText("kimi");
+    const text = renderModelsText("kimi-code");
 
-    expect(text).toContain("kimi");
+    expect(text).toContain("kimi-code");
     expect(text).toContain("configured Kimi Code model alias");
     expect(text).toContain("--effort is not supported");
   });

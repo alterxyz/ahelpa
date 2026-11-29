@@ -132,7 +132,7 @@ ahelpa **不是**：
 
 底线是[硬门槛](#第-3-步硬门槛)加上 `AgentDriver`（`src/drivers/types.ts`）的 11 个必选成员：`name`、`sessionPrefix`、`modelCatalog`、`buildLaunchCommand`、`prepareForTask`、`afterTaskSubmitted`、`switchModel`、`detectStatus`、`detectOutcome`、`detectActivity`、`gracefulExit`。其余十二个是可选的：`turnHooks`、`prepareLaunchFiles`、`launchProfiles`、`checkReadiness`、`acceptsInput`、`acceptsInputAfterTurn`、`workingAfterTurn`、`interrupt`，以及要么全写、要么全不写的四个恢复成员（`resumeTokenAvailableAfterSubmit`、`buildResumeCommand`、`extractResumeToken`、`prepareForResume`）。
 
-这条底线真实存在的证据是 `kimi`：没有回合 hook、没有 `--effort`、不能运行时切模型，照样是正式支持的 driver。Pi 走得更远，直接拒绝 `--safe`。所以要把两个问题分开回答：
+这条底线真实存在的证据是 `kimi-code`（Kimi Code CLI）：没有回合 hook、没有 `--effort`、不能运行时切模型，照样是正式支持的 driver。Pi 走得更远，直接拒绝 `--safe`。所以要把两个问题分开回答：
 
 - **能不能接？** 看硬门槛。
 - **接到哪一档？** 底线（只过门槛）→ 加结构化的回合结束信号 → 再加 model/effort、safe 姿态和运行时切换。缺少软能力只会降档，不会挡住准入。
@@ -140,7 +140,7 @@ ahelpa **不是**：
 
 2026-11-06 据 `src/drivers/*.ts` 和 `skill/references/*.md` 手写；Pi、agy、Vibe 三列在 2026-11-07 按它们的 TUI driver 更新，`devin` 列于 2026-11-19 加入。同样的列也是新候选的打分格子：评估卡的「Grid」一节照此填写。
 
-| | `claude` (Claude Code) | `codex` | `kimi` | `deepseek-pi` (Pi) | `gemini` (Antigravity) | `mistral` / `deepseek` (Vibe) | `devin` (Devin CLI) |
+| | `claude` (Claude Code) | `codex` | `kimi-code` (Kimi Code) | `deepseek-pi` (Pi) | `gemini` (Antigravity) | `mistral` / `deepseek` (Vibe) | `devin` (Devin CLI) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 形态 | TUI + hook | TUI + hook | TUI，无 hook | TUI（全屏）+ hook | TUI + 只叫醒的 hook | TUI + 只叫醒的 hook | TUI，无 hook |
 | 恢复 token（`resumeTokenAvailableAfterSubmit`） | 仅退出后可得（draining 期间捕获） | 仅退出后可得（draining 期间捕获） | 首次提交后立即可得（原生 `session_*` id） | 仅退出后可得：`/quit` 退出提示里的 `pi --session <uuid>`（draining 期间捕获） | 仅退出后可得：退出时打印的 `agy --conversation=<id>`（draining 期间捕获）；未知 id 让 resume 失败 | 仅退出后可得：退出时打印的 `vibe --resume <8 位十六进制>`（draining 期间捕获）；桥接时代记录的完整 UUID 仍能恢复 | 仅退出后可得：退出画面上的 `devin -r <name>`（draining 期间捕获）；未知名称会静默开一个新会话，所以 resume 要求屏幕上还有此前的回合 |
@@ -210,15 +210,16 @@ Spike 决定这个 TUI 到底能不能驱动（不能就拒绝，不做桥接）
 
 ## 候选登记表
 
-2026-11-19 更新。公开 helper 类型不必等于 harness 名：Vibe 对应 `mistral` 和 `deepseek`（Mistral 订阅）；Pi 对应 `deepseek-pi`（先在 CC-Switch 中配置 DeepSeek 并同步到 Pi）和 `glm`（OpenCode Go 套餐，经本地 magpie 网关）。小名和内部 harness ID 见[名字目录](../../skill/references/names.md)；数据库只存 harness ID。「停在」指候选被检验到的最后一步；标「仅文档」的步骤只读了上游文档，没有运行。
+2026-11-22 更新。公开 helper 类型不必等于 harness 名：Vibe 对应 `mistral` 和 `deepseek`（Mistral 订阅）；Pi 对应 `deepseek-pi`（先在 CC-Switch 中配置 DeepSeek 并同步到 Pi）、`glm`（OpenCode Go 套餐，经本地 magpie 网关）和 `kimi`（经同一网关走 Tokener 运行 Kimi K3）。Kimi Code CLI 对应 `kimi-code`；2026-11-22 之前它叫 `kimi`。小名和内部 harness ID 见[名字目录](../../skill/references/names.md)；数据库只存 harness ID。「停在」指候选被检验到的最后一步；标「仅文档」的步骤只读了上游文档，没有运行。
 
 | 候选 | 层 | 状态 | 停在 | 卡片 |
 | --- | --- | --- | --- | --- |
 | `claude` (Claude Code) | helper 后端；也是 host 目标 | 已接入 | 不适用 | `skill/references/claude-code.md`、[档案](../../skill/references/profiles.md) |
 | `codex` | helper 后端；也是 host 目标 | 已接入 | 不适用 | `skill/references/codex.md`、[档案](../../skill/references/profiles.md) |
-| `kimi` | helper 后端；也是 host 目标 | 已接入 | 不适用 | `skill/references/kimi.md`、[档案](../../skill/references/profiles.md) |
+| `kimi-code`（Kimi Code CLI，harness ID `kimi`；2026-11-22 之前对外名字是 `kimi`） | helper 后端；也是 host 目标 | 已接入 | 不适用 | `skill/references/kimi.md`、[档案](../../skill/references/profiles.md) |
 | `deepseek-pi` (Pi) | helper 后端 | 已接入；`deepseek` 的官方 DeepSeek API 备份，需经 CC-Switch 同步。自 2026-11-07 起经 TUI 驱动（2026-10-30 至 2026-11-07 为 RPC 桥接） | 不适用 | [pi](../backends/pi.md)、`skill/references/pi.md` |
 | `glm` (Pi) | 既有 Pi driver 上的模型／网关层，不是独立后端 | 已接入（2026-11-18）；OpenCode Go 套餐经本地 magpie 网关，默认 `magpie/opencode-go/glm-5.3`／`high`；driver 和限制与 `deepseek-pi` 相同 | 不适用 | [pi](../backends/pi.md)、`skill/references/pi.md` |
+| `kimi` (Pi) | 既有 Pi driver 上的模型／网关层，不是独立后端 | 已接入（2026-11-22）；经本地 magpie 网关走 Tokener 运行 Kimi K3，默认 `magpie/tokener/kimi-k3`／`high`；driver 和限制与 `deepseek-pi` 相同 | 不适用 | [pi](../backends/pi.md)、`skill/references/pi.md` |
 | `dsh` | helper 后端 | **已移除（2026-11-06）**：作者决定；花活太多，CLI 友好度一般 | 已移除 | 旧记录仍可检查与回收，不再接受任务或恢复 |
 | Gemini CLI | helper 后端 | **不接（2026-11-06）**：不再服务个人账号 | 第 2 步 | [gemini-cli](../backends/gemini-cli.md) |
 | `gemini`（Antigravity CLI） | helper 后端 | 已接入（2026-11-06）；自 2026-11-07 起经 TUI 驱动（此前一天为 stream-json 桥接）；默认 `gemini-4-neon` / `medium`（2026-11-19 前为 `gemini-4-argon`） | 不适用 | [agy](../backends/agy.md)、`skill/references/agy.md` |

@@ -1,6 +1,6 @@
 # Helper Profiles
 
-Callee profiles for choosing a helper type, role, model, and contract. The historical profiles come from an analysis of 750 archived ahelpa sessions (codex 479, claude 255, kimi 12). They describe observed delegation behavior on coding tasks, not capability rankings: the archive reflects what this host assigned to each type, so the load mix biases every comparison. Pi and Antigravity are newly integrated and are not represented in that sample; `glm` has its own first observations below. Defaults (model, effort, roles) are in [names.md](names.md); this file only says which to pick and what to put in the task.
+Callee profiles for choosing a helper type, role, model, and contract. The historical profiles come from an analysis of 750 archived ahelpa sessions (codex 479, claude 255, Kimi Code 12). They describe observed delegation behavior on coding tasks, not capability rankings: the archive reflects what this host assigned to each type, so the load mix biases every comparison. Pi and Antigravity are newly integrated and are not represented in that sample; `glm` and `kimi` have their own first observations below. Defaults (model, effort, roles) are in [names.md](names.md); this file only says which to pick and what to put in the task.
 
 Every profile assumes the task file ends with the `## ahelpa contract` and `## ahelpa signals` sections ahelpa appends. Do not weaken them.
 
@@ -64,7 +64,9 @@ Every profile assumes the task file ends with the `## ahelpa contract` and `## a
 - Content filtering once stalled the main process at the "write the merged report" step. Ask for per-part files in `artifacts/` and keep the final `summary.md` short, so the host can assemble by hand if needed.
 - `needs_attention` was rare (2%).
 
-## kimi
+## kimi-code
+
+Kimi Code CLI; this was the public name `kimi` until 2026-11-22.
 
 **Best at**
 - No claim. Only 12 archived sessions.
@@ -197,6 +199,23 @@ Uses the Pi harness with `magpie/opencode-go/glm-5.3` / `high` for both `worker`
 **Runtime quirks**
 - Same driver as `deepseek-pi`: no `--safe`, no runtime model switch; magpie must be running.
 - The plan's pricing page (read 2026-11-18) lists a monthly allowance of $500 for GLM-5.3 on Go, 20% of it per 5-hour window and 50% per week, with "higher usage limits" through 2026-11-22. Read it again after that date before leaning on it for bulk work.
+
+## kimi
+
+Uses the Pi harness with `magpie/tokener/kimi-k3` / `high` for both `worker` and `reviewer`, through Tokener and the local magpie gateway. Observation status (2026-11-22): only integration runs, four trivial launches and one resume. No real helper work yet; nothing below is a rate.
+
+**Best at**
+- Not yet observed on real work. magpie lists the model with reasoning and a 1M-token context window.
+
+**Watch for**
+- Cost. Tokener is pay-as-you-go, not a flat plan like `glm`'s. Pi's footer put a trivial first turn at about $0.14 (38k input tokens, mostly Pi's system prompt and the task file, plus 74k cache reads).
+- The old name. Briefs and notes written before 2026-11-22 that say `kimi` meant Kimi Code CLI; that helper is now `kimi-code`.
+
+**Give it**
+- Until it has a track record, what you would give `glm`: a clear spec, a file list, `--scope`, an acceptance command in `--check`, and a stop rule. Compare its result with another model's before relying on it for reviews that decide shipping.
+
+**Runtime quirks**
+- Same driver as `deepseek-pi` and `glm`: no `--safe`, no runtime model switch; magpie must be running.
 
 ## devin
 

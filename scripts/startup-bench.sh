@@ -12,7 +12,7 @@ while [ $# -gt 0 ]; do
     *) NAMES+=("$1"); shift ;;
   esac
 done
-[ ${#NAMES[@]} -gt 0 ] || NAMES=(claude codex gemini kimi mistral deepseek deepseek-pi)
+[ ${#NAMES[@]} -gt 0 ] || NAMES=(claude codex gemini kimi-code mistral deepseek deepseek-pi kimi)
 TASK='Startup benchmark. Write your summary.md containing only the line `ok`. Do not read, run, or change anything else.'
 now() { python3 -c 'import time; print(f"{time.time():.3f}")'; }
 since() { python3 -c "print(round($2 - $1, 1))"; }

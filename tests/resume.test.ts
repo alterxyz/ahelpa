@@ -2,7 +2,7 @@ import { describe, test, expect, afterEach, beforeEach, spyOn, mock } from "bun:
 import { StateDB } from "../src/state";
 import { Tmux } from "../src/tmux";
 import { resume } from "../src/commands/launch";
-import { getDriver } from "../src/drivers/registry";
+import { getDriver, getHarnessDriver } from "../src/drivers/registry";
 import { FIFO } from "../src/fifo";
 import * as daemon from "../src/daemon";
 import { unlinkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, readFileSync, writeFileSync } from "fs";
@@ -67,7 +67,7 @@ describe("buildResumeCommand", () => {
   });
 
   test("kimi builds resume command with its native --session flag", () => {
-    const driver = getDriver("kimi");
+    const driver = getDriver("kimi-code");
     const cmd = driver.buildResumeCommand!({
       cwd: "/tmp/project",
       resumeId: "session_bce9aed7-8ee0-42ba-8ee8-5326e673db72",
@@ -200,7 +200,7 @@ describe("resume command", () => {
     db.updateStatus(id, "dead");
     db.updateResumeId(id, "session_historical-token");
     const create = spyOn(Tmux, "create").mockResolvedValue();
-    spyOn(getDriver(agentType), "prepareForResume").mockResolvedValue();
+    spyOn(getHarnessDriver(agentType), "prepareForResume").mockResolvedValue();
     spyOn(FIFO, "create").mockResolvedValue();
     spyOn(daemon, "isDaemonRunning").mockReturnValue(true);
 

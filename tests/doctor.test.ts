@@ -86,11 +86,11 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe("doctor", () => {
   test("default report lists model-named types without compatibility aliases", () => {
-    expect(Object.keys(report().agents)).toEqual(["claude", "codex", "gemini", "kimi", "mistral", "deepseek", "deepseek-pi", "glm", "devin"]);
+    expect(Object.keys(report().agents)).toEqual(["claude", "codex", "gemini", "kimi-code", "mistral", "deepseek", "deepseek-pi", "glm", "kimi", "devin"]);
   });
 
-  test.each(["claude", "codex", "gemini", "kimi", "mistral", "deepseek", "deepseek-pi", "glm", "devin"])("never executes a writing executable: %s", (agent) => {
-    const binary = agent === "gemini" ? "agy" : ["mistral", "deepseek"].includes(agent) ? "vibe" : ["deepseek-pi", "glm"].includes(agent) ? "pi" : agent;
+  test.each(["claude", "codex", "gemini", "kimi-code", "mistral", "deepseek", "deepseek-pi", "glm", "kimi", "devin"])("never executes a writing executable: %s", (agent) => {
+    const binary = agent === "gemini" ? "agy" : ["mistral", "deepseek"].includes(agent) ? "vibe" : ["deepseek-pi", "glm", "kimi"].includes(agent) ? "pi" : agent === "kimi-code" ? "kimi" : agent;
     stub(binary, 'printf "executed" > "$HOME/executed-marker"\nprintf "fixture 1.2.3\\n"');
     const before = snapshot(root);
     report([agent]);
@@ -202,7 +202,7 @@ describe("doctor", () => {
     for (const fields of ['', 'model = "fixture-model"\n', 'model = 123\nmax_context_size = 1024\n',
       'model = "fixture-model"\nmax_context_size = 0\n', 'model = "fixture-model"\nmax_context_size = 1.5\n']) {
       fixture(join(home, ".kimi-code/config.toml"), model + fields + provider);
-      expect(report(["kimi"]).agents.kimi.locally_ready).toBe("unknown");
+      expect(report(["kimi-code"]).agents["kimi-code"].locally_ready).toBe("unknown");
     }
   });
 
@@ -210,7 +210,7 @@ describe("doctor", () => {
     kimiMetadata();
     for (const auth of ['api_key = "fixture-secret"\n', '[providers.fixture.env]\nKIMI_API_KEY = "fixture-secret"\n']) {
       kimiConfig(auth + '[providers.fixture.oauth]\nstorage = "file"\nkey = "fixture-oauth"');
-      expect(report(["kimi"]).agents.kimi.locally_ready).toBe("unknown");
+      expect(report(["kimi-code"]).agents["kimi-code"].locally_ready).toBe("unknown");
     }
   });
 
@@ -277,7 +277,7 @@ describe("doctor", () => {
     expect(output.project).toBe(project);
     expect(output.tmux).toMatchObject({ present: true, executable: join(bin, "tmux") });
     expect(output.agents.claude).toMatchObject({ executable: join(bin, "claude"), version: "1.2.3", locally_ready: true, reasons: [] });
-    for (const name of ["codex", "kimi"]) {
+    for (const name of ["codex", "kimi-code"]) {
       expect(output.agents[name]).toMatchObject({ executable: null, version: null, locally_ready: false, reasons: ["binary not found"] });
     }
   });
@@ -404,36 +404,36 @@ describe("doctor", () => {
   test("Kimi reads static version metadata and configured auth without executing its bootstrap", () => {
     kimiMetadata(); kimiConfig();
     const before = snapshot(root);
-    const output = report(["kimi"]);
-    expect(output.agents.kimi).toMatchObject({ version: "0.1.34", locally_ready: true, reasons: [] });
+    const output = report(["kimi-code"]);
+    expect(output.agents["kimi-code"]).toMatchObject({ version: "0.1.34", locally_ready: true, reasons: [] });
     expect(JSON.stringify(output)).not.toContain("fixture-secret");
     expect(snapshot(root)).toEqual(before);
     stub("kimi");
-    expect(report(["kimi"]).agents.kimi.locally_ready).toBe("unknown");
+    expect(report(["kimi-code"]).agents["kimi-code"].locally_ready).toBe("unknown");
   });
 
   test("Kimi checks default-model config, provider auth, and malformed TOML", () => {
     kimiMetadata();
-    expect(report(["kimi"]).agents.kimi.reasons).toContain("config not found");
+    expect(report(["kimi-code"]).agents["kimi-code"].reasons).toContain("config not found");
     fixture(join(home, ".kimi-code/config.toml"), '{} invalid fixture-secret');
-    expect(report(["kimi"]).agents.kimi.locally_ready).toBe("unknown");
+    expect(report(["kimi-code"]).agents["kimi-code"].locally_ready).toBe("unknown");
     fixture(join(home, ".kimi-code/config.toml"), 'default_model = "absent"');
-    expect(report(["kimi"]).agents.kimi.reasons).toContain("default model or provider not found");
+    expect(report(["kimi-code"]).agents["kimi-code"].reasons).toContain("default model or provider not found");
     kimiConfig('');
-    expect(report(["kimi"]).agents.kimi.locally_ready).toBe(false);
+    expect(report(["kimi-code"]).agents["kimi-code"].locally_ready).toBe(false);
     kimiConfig('[providers.fixture.env]\nKIMI_API_KEY = "fixture-secret"');
-    expect(report(["kimi"]).agents.kimi.locally_ready).toBe(true);
+    expect(report(["kimi-code"]).agents["kimi-code"].locally_ready).toBe(true);
     kimiConfig('[providers.fixture.env]\nOPENAI_API_KEY = "fixture-secret"');
-    expect(report(["kimi"]).agents.kimi.locally_ready).toBe(false);
+    expect(report(["kimi-code"]).agents["kimi-code"].locally_ready).toBe(false);
   });
 
   test("Kimi unsupported provider types and service identities remain unknown", () => {
     kimiMetadata();
     for (const type of ["future", "vertexai"]) {
       fixture(join(home, ".kimi-code/config.toml"), `default_model = "fixture"\n[models.fixture]\nprovider = "fixture"\nmodel = "fixture-model"\nmax_context_size = 1024\n[providers.fixture]\ntype = "${type}"\n`);
-      const output = report(["kimi"]);
-      expect(output.agents.kimi.locally_ready).toBe("unknown");
-      expect(output.agents.kimi.reasons).toContain(type === "future" ? "provider type unrecognized" : "service identity auth cannot be checked read-only");
+      const output = report(["kimi-code"]);
+      expect(output.agents["kimi-code"].locally_ready).toBe("unknown");
+      expect(output.agents["kimi-code"].reasons).toContain(type === "future" ? "provider type unrecognized" : "service identity auth cannot be checked read-only");
     }
   });
 
@@ -442,21 +442,21 @@ describe("doctor", () => {
     const custom = join(home, "custom-kimi");
     const oauth = (store: string) => kimiConfig(`[providers.fixture.oauth]\nstorage = "${store}"\nkey = "fixture-oauth"`, custom);
     oauth("file");
-    expect(report(["kimi"], { KIMI_CODE_HOME: custom }).agents.kimi.locally_ready).toBe(false);
+    expect(report(["kimi-code"], { KIMI_CODE_HOME: custom }).agents["kimi-code"].locally_ready).toBe(false);
     fixture(join(custom, "credentials/fixture-oauth.json"), '{"access_token":"fixture-secret"}');
-    expect(report(["kimi"], { KIMI_CODE_HOME: custom }).agents.kimi.locally_ready).toBe(true);
+    expect(report(["kimi-code"], { KIMI_CODE_HOME: custom }).agents["kimi-code"].locally_ready).toBe(true);
     fixture(join(custom, "credentials/fixture-oauth.json"), '{"access_token":""}');
-    expect(report(["kimi"], { KIMI_CODE_HOME: custom }).agents.kimi.locally_ready).toBe(false);
+    expect(report(["kimi-code"], { KIMI_CODE_HOME: custom }).agents["kimi-code"].locally_ready).toBe(false);
     fixture(join(custom, "credentials/fixture-oauth.json"), 'malformed fixture-secret');
-    expect(report(["kimi"], { KIMI_CODE_HOME: custom }).agents.kimi.locally_ready).toBe("unknown");
+    expect(report(["kimi-code"], { KIMI_CODE_HOME: custom }).agents["kimi-code"].locally_ready).toBe("unknown");
     oauth("keyring");
-    expect(report(["kimi"], { KIMI_CODE_HOME: custom }).agents.kimi.locally_ready).toBe("unknown");
+    expect(report(["kimi-code"], { KIMI_CODE_HOME: custom }).agents["kimi-code"].locally_ready).toBe("unknown");
   });
 
   test("Kimi model environment overrides work without a config file", () => {
     kimiMetadata();
-    expect(report(["kimi"], { KIMI_MODEL_NAME: "fixture" }).agents.kimi.locally_ready).toBe(false);
-    expect(report(["kimi"], { KIMI_MODEL_NAME: "fixture", KIMI_MODEL_API_KEY: "fixture-secret" }).agents.kimi.locally_ready).toBe(true);
+    expect(report(["kimi-code"], { KIMI_MODEL_NAME: "fixture" }).agents["kimi-code"].locally_ready).toBe(false);
+    expect(report(["kimi-code"], { KIMI_MODEL_NAME: "fixture", KIMI_MODEL_API_KEY: "fixture-secret" }).agents["kimi-code"].locally_ready).toBe(true);
   });
 
   test("missing tmux takes precedence over unknown auth", () => {

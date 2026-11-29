@@ -763,7 +763,7 @@ describe("peer mail adversarial regressions", () => {
     for (let i = 0; i < 2; i++) expect((await cli(["mail", "b", "--text", "x"], "a")).code).toBe(0);
   });
 
-  test.each(["codex", "claude-code", "kimi"])("F3 launch and resume reserve launcher budget and do not export it: %s", async (agentType) => {
+  test.each(["codex", "claude-code", "kimi-code"])("F3 launch and resume reserve launcher budget and do not export it: %s", async (agentType) => {
     mockStartup();
     process.env.AHELPA_MAIL_BUDGET = "3";
     const plan = planLaunch({ db, agentType, parentId: "host", projectPath: root, task: "work", job: "job" });

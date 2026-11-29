@@ -132,7 +132,7 @@ The lesson: a choice made for one backend became a rule, and nobody restated the
 
 The floor is the [hard gates](#step-3-hard-gates) plus the 11 required members of `AgentDriver` (`src/drivers/types.ts`): `name`, `sessionPrefix`, `modelCatalog`, `buildLaunchCommand`, `prepareForTask`, `afterTaskSubmitted`, `switchModel`, `detectStatus`, `detectOutcome`, `detectActivity`, `gracefulExit`. The other twelve are optional: `turnHooks`, `prepareLaunchFiles`, `launchProfiles`, `checkReadiness`, `acceptsInput`, `acceptsInputAfterTurn`, `workingAfterTurn`, `interrupt`, and the four resume members, which go together (`resumeTokenAvailableAfterSubmit`, `buildResumeCommand`, `extractResumeToken`, `prepareForResume`).
 
-The evidence that this floor is real is `kimi`: no turn hook, no `--effort`, no runtime model switch, and still a fully supported driver. Pi goes further and refuses `--safe`. So answer two questions separately:
+The evidence that this floor is real is `kimi-code` (Kimi Code CLI): no turn hook, no `--effort`, no runtime model switch, and still a fully supported driver. Pi goes further and refuses `--safe`. So answer two questions separately:
 
 - **Can it be integrated?** The hard gates.
 - **At which tier?** Floor (gates only) → plus a structured turn-end signal → plus model/effort, a safe posture, and runtime switching. A missing soft capability lowers the tier; it never blocks admission.
@@ -141,7 +141,7 @@ The evidence that this floor is real is `kimi`: no turn hook, no `--effort`, no 
 
 Hand-written from `src/drivers/*.ts` and `skill/references/*.md` on 2026-11-06; the Pi, agy and Vibe columns were updated on 2026-11-07 for their TUI drivers, and the `devin` column was added on 2026-11-19. The same columns are the scoring grid for a new candidate: a card's "Grid" section fills them in.
 
-| | `claude` (Claude Code) | `codex` | `kimi` | `deepseek-pi` (Pi) | `gemini` (Antigravity) | `mistral` / `deepseek` (Vibe) | `devin` (Devin CLI) |
+| | `claude` (Claude Code) | `codex` | `kimi-code` (Kimi Code) | `deepseek-pi` (Pi) | `gemini` (Antigravity) | `mistral` / `deepseek` (Vibe) | `devin` (Devin CLI) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Shape | TUI + hook | TUI + hook | TUI, no hook | TUI (fullscreen) + hook | TUI + wake-only hook | TUI + wake-only hook | TUI, no hook |
 | Resume token (`resumeTokenAvailableAfterSubmit`) | After exit only (captured while draining) | After exit only (captured while draining) | Right after the first submit (native `session_*` id) | After exit only: `pi --session <uuid>` in the `/quit` exit hint (captured while draining) | After exit only: `agy --conversation=<id>` printed on exit (captured while draining); an unknown id fails the resume | After exit only: `vibe --resume <8 hex>` printed on exit (captured while draining); full UUIDs from bridge-era records still resume | After exit only: `devin -r <name>` on the exit screen (captured while draining); an unknown name silently opens a new conversation, so resume requires earlier turns on screen |
@@ -211,15 +211,16 @@ Cards live in `docs/backends/<name>.md`, English only (an exception to the bilin
 
 ## Candidate registry
 
-Updated 2026-11-19. Public helper types need not match harness names: Vibe serves `mistral` and `deepseek` (Mistral subscription); Pi serves `deepseek-pi` (configure DeepSeek in CC-Switch and sync to Pi first) and `glm` (the OpenCode Go plan through the local magpie gateway). Nicknames and harness IDs are disclosed in the [name directory](../skill/references/names.md); only harness IDs are stored in the database. "Stopped at" is the last funnel step the candidate was examined at; a step marked docs-only was read in upstream documentation and not run.
+Updated 2026-11-22. Public helper types need not match harness names: Vibe serves `mistral` and `deepseek` (Mistral subscription); Pi serves `deepseek-pi` (configure DeepSeek in CC-Switch and sync to Pi first) `glm` (the OpenCode Go plan through the local magpie gateway) and `kimi` (Kimi K3 through Tokener, same gateway). Kimi Code CLI serves `kimi-code`; it held the name `kimi` until 2026-11-22. Nicknames and harness IDs are disclosed in the [name directory](../skill/references/names.md); only harness IDs are stored in the database. "Stopped at" is the last funnel step the candidate was examined at; a step marked docs-only was read in upstream documentation and not run.
 
 | Candidate | Layer | Status | Stopped at | Card |
 | --- | --- | --- | --- | --- |
 | `claude` (Claude Code) | Helper backend; also host target | Integrated | n/a | `skill/references/claude-code.md`, [profiles](../skill/references/profiles.md) |
 | `codex` | Helper backend; also host target | Integrated | n/a | `skill/references/codex.md`, [profiles](../skill/references/profiles.md) |
-| `kimi` | Helper backend; also host target | Integrated | n/a | `skill/references/kimi.md`, [profiles](../skill/references/profiles.md) |
+| `kimi-code` (Kimi Code CLI, harness ID `kimi`; public name `kimi` until 2026-11-22) | Helper backend; also host target | Integrated | n/a | `skill/references/kimi.md`, [profiles](../skill/references/profiles.md) |
 | `deepseek-pi` (Pi) | Helper backend | Integrated; official DeepSeek API backup for `deepseek`; CC-Switch sync required. Driven through its TUI since 2026-11-07 (RPC bridge 2026-10-30 to 2026-11-07) | n/a | [pi](backends/pi.md), `skill/references/pi.md` |
 | `glm` (Pi) | Model / gateway layer on the existing Pi driver, not a separate backend | Integrated (2026-11-18); the OpenCode Go plan through the local magpie gateway, default `magpie/opencode-go/glm-5.3` / `high`; same driver and limits as `deepseek-pi` | n/a | [pi](backends/pi.md), `skill/references/pi.md` |
+| `kimi` (Pi) | Model / gateway layer on the existing Pi driver, not a separate backend | Integrated (2026-11-22); Kimi K3 through Tokener and the local magpie gateway, default `magpie/tokener/kimi-k3` / `high`; same driver and limits as `deepseek-pi` | n/a | [pi](backends/pi.md), `skill/references/pi.md` |
 | `dsh` | Helper backend | **Removed (2026-11-06)** by the author: too many flourishes; mediocre CLI friendliness | Removed | Legacy records remain inspectable and reclaimable; no new work or resume |
 | Gemini CLI | Helper backend | **Declined (2026-11-06)**: personal accounts are no longer served | Step 2 | [gemini-cli](backends/gemini-cli.md) |
 | `gemini` (Antigravity CLI) | Helper backend | Integrated (2026-11-06); driven through its TUI since 2026-11-07 (stream-json bridge for one day before that); default `gemini-4-neon` / `medium` (`gemini-4-argon` until 2026-11-19) | n/a | [agy](backends/agy.md), `skill/references/agy.md` |

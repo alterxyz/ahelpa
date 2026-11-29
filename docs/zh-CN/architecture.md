@@ -37,7 +37,7 @@ SQLite 建表和 schema 迁移在同一个 immediate transaction 内执行。CLI
 
 1. **Launch**：`launch` 生成 session ID（`{driver-prefix}-{uuid12}`）和 owner token。在 SQLite immediate transaction 中检查调用方和嵌套限制，并预留 session，记录 parent、job、适用时的 resume 关联，以及启动进程标记。之后才创建 worktree、tmux session 或交接文件，通过所选 driver 提交第一轮任务。因此 helper 读取任务前已能找到自身记录。任务准备和 FIFO 创建完成后，仅当记录仍为 `running` 且启动 PID 仍属于本进程时，launch 才清除标记，并在需要时启动 daemon。tmux 创建完成后也会立即检查预留记录。预留记录被 kill 或删除时，启动取消，返回取消错误，并回收本次启动创建的资源。投递已可见、但尚未确认新回合时，会返回 warning，并把 helper 保留为 `needs_attention`。启动失败会回滚预留记录、tmux session、FIFO、交接文件、结果链接及本次创建的 worktree。Resume 同样在外部副作用前执行这条检查并预留的路径，在事务内重新读取来源记录及当前 parent/resume 祖先关系；来源记录已被删除时拒绝恢复。
 2. **任务投递**：driver 的 `prepareForTask` 处理 agent-specific 启动流程，例如 ready 检查和 trust prompt。随后通过 `tmux send-keys` 发送任务指令，告诉 helper 读取哪个任务文件、把结果写到哪里。
-3. **提交后准备**：driver 的 `afterTaskSubmitted` hook 处理第一条消息后的 agent-specific 确认。Kimi 只有在收到该消息后才会创建原生 `session_*` ID，因此 launch 流程会在这里捕获 resume token。
+3. **提交后准备**：driver 的 `afterTaskSubmitted` hook 处理第一条消息后的 agent-specific 确认。Kimi Code 只有在收到该消息后才会创建原生 `session_*` ID，因此 launch 流程会在这里捕获 resume token。
 4. **执行**：helper 读取任务文件，在目标项目目录工作，把结果写到 `.ahelpa/<session-id>/summary.md`，支撑文件放到 `artifacts/`（linked git worktree 中这是主 checkout 的 `.ahelpa/`，在 session 记录里存为 `delivery_root`；worktree 存在期间，项目路径下的链接继续提供旧位置），完成后打印暗号。
 5. **Settlement**：daemon 或 inline refresh 捕获 tmux 输出，通过 driver 检测暗号，并转换 session 状态。settlement 是一次性动作：更新 SQLite、保存 archive snapshot、通知 FIFO、清理 pipe。
 6. **Wakeup**：`wait` 收到 FIFO 事件后返回，调用者从文件交接目录读取结果。
@@ -146,33 +146,33 @@ daemon 是可选后台进程，用于监控运行中的 session。它会在 `lau
 
 ### 当前终端驱动
 
-Driver 可选的 `launchProfiles` 定义支持的角色及其默认模型/effort。`launch-profiles.ts` 在启动规划时解析一次角色和显式覆盖参数，最终值随 session 存储并返回 host。Claude 支持默认 `advisor`、`worker` 和 `reviewer`；Codex 与 Pi 支持默认 `worker` 和 `reviewer`；Kimi 保持既有配置，不设置角色。角色选择默认值及 reviewer 任务合同，不改变权限。Resume 直接使用记录中的设置，包括旧记录中的未知值，不重新套用当前启动预设。
+Driver 可选的 `launchProfiles` 定义支持的角色及其默认模型/effort。`launch-profiles.ts` 在启动规划时解析一次角色和显式覆盖参数，最终值随 session 存储并返回 host。Claude 支持默认 `advisor`、`worker` 和 `reviewer`；Codex 与 Pi 支持默认 `worker` 和 `reviewer`；Kimi Code 保持既有配置，不设置角色。角色选择默认值及 reviewer 任务合同，不改变权限。Resume 直接使用记录中的设置，包括旧记录中的未知值，不重新套用当前启动预设。
 
 Driver 封装不同 agent CLI 的终端交互差异，使 launch orchestration 保持通用。
 
 | 职责 | 示例 |
 | --- | --- |
-| Session prefix | `claude`、`codex`、`kimi`、`deepseek-pi`、`gemini`、`mistral`、`deepseek`、`glm`、`devin` |
+| Session prefix | `claude`、`codex`、`kimi-code`、`deepseek-pi`、`gemini`、`mistral`、`deepseek`、`glm`、`kimi`、`devin` |
 | Launch command | `claude --dangerously-skip-permissions --verbose`、`codex --dangerously-bypass-approvals-and-sandbox`、`KIMI_CODE_NO_AUTO_UPDATE=1 kimi --auto` |
 | 任务前准备 | 等待 CLI ready，处理 trust prompt |
 | 提交后处理 | 必要时补 Enter；捕获新创建的原生 session ID |
 | 状态检测 | 使用 `src/drivers/sentinels.ts` 的公共暗号匹配，由各 driver 限定在屏幕上的当前回合 |
 
-注册表的名字目录是唯一数据来源：对外名字和小名指向内部 harness ID 加启动 profile，数据库只存 harness ID。`claude` 对应 `claude-code`，`gemini` 对应 `agy`，`mistral` 和 `deepseek` 对应 `vibe`，`deepseek-pi` 和 `glm` 对应 `pi`，`devin` 对应 `devin`。新会话前缀使用对外名字；resume 按存储的 harness ID、model 和 effort 恢复，并沿用旧会话前缀。旧记录不迁移。DeepSeek 的完整模型定义按会话写入 agent TOML，有无 effort 都会写。
+注册表的名字目录是唯一数据来源：对外名字和小名指向内部 harness ID 加启动 profile，数据库只存 harness ID。`claude` 对应 `claude-code`，`gemini` 对应 `agy`，`kimi-code` 对应 `kimi`，`mistral` 和 `deepseek` 对应 `vibe`，`deepseek-pi`、`glm` 和 `kimi` 对应 `pi`，`devin` 对应 `devin`。2026-11-22 起对外名字 `kimi` 从 Kimi Code CLI（现名 `kimi-code`）改指 Pi；已存的 Kimi Code 记录仍是 harness ID `kimi`，照旧用 Kimi Code 恢复。新会话前缀使用对外名字；resume 按存储的 harness ID、model 和 effort 恢复，并沿用旧会话前缀。旧记录不迁移。DeepSeek 的完整模型定义按会话写入 agent TOML，有无 effort 都会写。
 
-当前支持 `claude`、`codex`、`kimi`、`deepseek-pi`、`gemini`、`mistral`、`deepseek`、`glm` 和 `devin`。它们共享任务／结果文件合同及 helper 完成信号，各 driver 负责各自的启动与状态检测。Kimi 首次在某个目录启动时，其 driver 会自动选择 **Trust and continue**。Kimi 会持久保存该信任，随后可能启动目录中的项目 MCP server。Kimi 初始界面没有原生 session ID；第一条任务消息创建 `session_*` ID 后，ahelpa 才会记录它，并通过 `kimi --session <id>` 恢复。
+当前支持 `claude`、`codex`、`kimi-code`、`deepseek-pi`、`gemini`、`mistral`、`deepseek`、`glm`、`kimi` 和 `devin`。它们共享任务／结果文件合同及 helper 完成信号，各 driver 负责各自的启动与状态检测。Kimi Code 首次在某个目录启动时，其 driver 会自动选择 **Trust and continue**。Kimi Code 会持久保存该信任，随后可能启动目录中的项目 MCP server。Kimi Code 初始界面没有原生 session ID；第一条任务消息创建 `session_*` ID 后，ahelpa 才会记录它，并通过 `kimi --session <id>` 恢复。
 
-`launch --safe` 会把 safe-mode hint 传给选定 driver，并把它写入 session 状态。原生 resume 会继承该姿态；`resume --safe` 可以升级默认姿态记录，但省略参数不会把 safe 记录降级。Claude Code 会省略 `--dangerously-skip-permissions`；Codex 会使用 `-s workspace-write -a never`，而不是 `--dangerously-bypass-approvals-and-sandbox`；Kimi 会用 `--yolo`（Ask When Needed）代替 `--auto`（Never Ask）。Kimi 在 safe mode 下仍会自动信任项目目录，因此它的 safe mode 不是 sandbox；Codex 的 "Folder access" 提示在 safe mode 下同样会被应答（见[安全说明](security.md)）。
+`launch --safe` 会把 safe-mode hint 传给选定 driver，并把它写入 session 状态。原生 resume 会继承该姿态；`resume --safe` 可以升级默认姿态记录，但省略参数不会把 safe 记录降级。Claude Code 会省略 `--dangerously-skip-permissions`；Codex 会使用 `-s workspace-write -a never`，而不是 `--dangerously-bypass-approvals-and-sandbox`；Kimi Code 会用 `--yolo`（Ask When Needed）代替 `--auto`（Never Ask）。Kimi Code 在 safe mode 下仍会自动信任项目目录，因此它的 safe mode 不是 sandbox；Codex 的 "Folder access" 提示在 safe mode 下同样会被应答（见[安全说明](security.md)）。
 
-Kimi 会设置 canonical `KIMI_CODE_NO_AUTO_UPDATE=1`，避免 CLI 自更新中断持久 tmux session。它默认不带模型参数启动，使用其 `config.toml` 中的默认模型。launch 时传入的 `--model` 必须与该文件中已配置的完整 alias 精确匹配；如果存在，resume 会沿用它。Kimi 不支持 `--effort`，也不支持运行中的 `ahelpa model` 切换。
+Kimi Code 会设置 canonical `KIMI_CODE_NO_AUTO_UPDATE=1`，避免 CLI 自更新中断持久 tmux session。它默认不带模型参数启动，使用其 `config.toml` 中的默认模型。launch 时传入的 `--model` 必须与该文件中已配置的完整 alias 精确匹配；如果存在，resume 会沿用它。Kimi Code 不支持 `--effort`，也不支持运行中的 `ahelpa model` 切换。
 
-Kimi 打印 `[AHELPA:DONE]` 后，旧 helper 仍在 draining 时 `resume` 会被拒绝。host 可以等待 daemon 回收终端且 `check` 显示 `idle`，也可以显式 `kill` 后再恢复。所有已结算记录都会保留到 `clean`；已完成及旧版 dead 记录只要带有 `agentResumeId` 就可以恢复。`clean` 仅在终端已回收后删除已结算记录及其 resume 元数据；live、draining 和 attention session 会保留。持久性指通过原生 Kimi session 在新 tmux session 中重新连接，而不是无限保留原 tmux process。
+Kimi Code 打印 `[AHELPA:DONE]` 后，旧 helper 仍在 draining 时 `resume` 会被拒绝。host 可以等待 daemon 回收终端且 `check` 显示 `idle`，也可以显式 `kill` 后再恢复。所有已结算记录都会保留到 `clean`；已完成及旧版 dead 记录只要带有 `agentResumeId` 就可以恢复。`clean` 仅在终端已回收后删除已结算记录及其 resume 元数据；live、draining 和 attention session 会保留。持久性指通过原生 Kimi Code session 在新 tmux session 中重新连接，而不是无限保留原 tmux process。
 
 ### Pi、agy、Vibe 的 TUI 驱动
 
 这三个和上面的 driver 一样在 tmux 里跑厂商的 TUI，结果只从屏幕读。三者都另有回合结束 hook（见上文「回合结束时机信号」；Vibe 和 agy 的只叫醒 daemon）。原生恢复 id 都取自 CLI 退出时打印的画面，由 daemon 在 draining 期间读取（`resumeTokenAvailableAfterSubmit: false`）。`kill` 立即关掉 tmux，绝不为缺的 id 去取；早先记下的、或 resume 出来的 helper 继承的 id 会保留（原生恢复是可选的，2026-11-08）。进程树归 tmux 管，closure gate 会检查 `kill` 之后 pane 里的进程一个不剩。2026-10-30 至 2026-11-07 期间这三个后端曾走结构化桥接，见 [Helper 后端](backends.md#偏离是怎么发生的)。
 
-- **Pi（`deepseek-pi`）。** `pi --tui-mode fullscreen --offline --approve --no-extensions --no-mcp -e .ahelpa/<id>/pi-turn-hook.mjs`，外加 `--model` 和 `--thinking`（由 `--effort` 传入）。`--approve` 只在本次运行信任项目文件。Pi 的用户消息在纯文本抓屏里没有任何文字标记，所以只有暗号是对话记录最后一行、编辑框边框上没有转圈时，回合才结算。Pi 放弃的回合（` Error: <状态码>: …`）或按 Esc 中止的回合结算为 `needs_attention`，原因只由状态码生成（过载、限流、认证失败）。启动时页脚必须显示请求的模型和 thinking 级别，因为 Pi 会静默降级不支持的级别。`/quit` 退出；恢复用 `pi --session <uuid>`。在 CC-Switch 中配置并同步到 Pi 后，默认 `cc-switch-deep-seek/deepseek-flash`／`high`。同一个 driver 也服务 `glm`：走 OpenCode Go 套餐和本地 magpie 网关，默认 `magpie/opencode-go/glm-5.3`／`high`。见 [Pi 说明](../../skill/references/pi.md)。
+- **Pi（`deepseek-pi`、`glm`、`kimi`）。** `pi --tui-mode fullscreen --offline --approve --no-extensions --no-mcp -e .ahelpa/<id>/pi-turn-hook.mjs`，外加 `--model` 和 `--thinking`（由 `--effort` 传入）。`--approve` 只在本次运行信任项目文件。Pi 的用户消息在纯文本抓屏里没有任何文字标记，所以只有暗号是对话记录最后一行、编辑框边框上没有转圈时，回合才结算。Pi 放弃的回合（` Error: <状态码>: …`）或按 Esc 中止的回合结算为 `needs_attention`，原因只由状态码生成（过载、限流、认证失败）。启动时页脚必须显示请求的模型和 thinking 级别，因为 Pi 会静默降级不支持的级别。`/quit` 退出；恢复用 `pi --session <uuid>`。在 CC-Switch 中配置并同步到 Pi 后，默认 `cc-switch-deep-seek/deepseek-flash`／`high`。同一个 driver 也服务 `glm`：走 OpenCode Go 套餐和本地 magpie 网关，默认 `magpie/opencode-go/glm-5.3`／`high`；以及 `kimi`：经同一个网关走 Tokener 运行 Kimi K3，默认 `magpie/tokener/kimi-k3`／`high`。见 [Pi 说明](../../skill/references/pi.md)。
 - **agy（`gemini`）。** `AGY_CLI_DISABLE_AUTO_UPDATE=true agy --dangerously-skip-permissions --settings '{"trustedWorkspaces":[…]}' --add-dir .ahelpa/<id>/agy-hook`，外加 `--conversation`、`--model`、`--effort`。这份设置只在本次会话信任工作目录（字面路径和真实路径）。当前回合（分隔线下的 `> …` 回显）出现暗号，并且既看不到带 `esc to cancel` 的盲文转圈、也看不到后台任务计数（`N task(s)`）时，回合结算；agy 会把耗时命令转成后台任务，结束后自己接着跑。出现信任对话框或未知的 conversation id，启动或恢复直接失败。`/exit` 退出并打印 `agy --conversation=<id>`。默认 `gemini-4-neon`／`medium`。见 [agy 说明](../../skill/references/agy.md)。
 - **Devin（`devin`）。** `devin --process-model in-process --permission-mode dangerous --respect-workspace-trust false --model <family>-<effort>`，resume 时外加 `-r <name>`。它没有回合结束 hook：最新 `❭ …` 回显之后是暗号、且没有 `(esc twice to interrupt)` 状态行时，回合才结算。出现对话框时屏幕上没有 column-0 composer，落入无活动兜底。Devin 把每个工具跑在它自己独立的会话里，所以关掉 tmux 并不会停掉正在运行的工具；文档规定的回合中途 kill 方法是先 `interrupt`（一次 `C-c`），closure gate 检查的也是这条路径，而不是裸 `kill`。`/exit` 打印 `devin -r <name>`；未知名称会开一个新会话，所以 resume 要求屏幕上还有此前的回合。启动错误（`Error: Unknown model`、`Error: Upgrade to Pro…`）以 devin 自己的报错信息让 launch 失败。见 [Devin 说明](../../skill/references/devin.md)。
 - **Vibe（`mistral` / `deepseek`）。** pane 先写会话 agent 文件 `ahelpa-helper.toml`（权限 0600，DeepSeek 带完整模型定义），再以指向交接目录的 `VIBE_AGENT_PATHS` 启动 `vibe --trust --agent ahelpa-helper --add-dir .ahelpa/<id>/vibe-hook`，并关闭自动更新和更新检查；从不写 `~/.vibe`。就绪要等输入框显示 `· ahelpa helper`。最新回合里的暗号出现在最后一个转圈行之后，回合才结算；`invalid_model` 错误结算为 `needs_attention` 并附订阅提示。`/exit` 退出并打印 `vibe --resume <8 位十六进制>`。见 [Vibe 说明](../../skill/references/vibe.md)。

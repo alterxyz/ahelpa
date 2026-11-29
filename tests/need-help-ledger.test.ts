@@ -5,7 +5,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { Archive } from "../src/archive";
 import { refreshSessionStatuses } from "../src/daemon";
-import { getDriver } from "../src/drivers/registry";
+import { getHarnessDriver } from "../src/drivers/registry";
 import { RuntimeLayout, defaultRuntimeLayout } from "../src/runtime-layout";
 import { StateDB } from "../src/state";
 import { Tmux } from "../src/tmux";
@@ -54,7 +54,7 @@ describe("need-help ledger refresh", () => {
     test(`${agentType}: records current tags once with complete metadata`, async () => {
       createSession(agentType);
       spyOn(Tmux, "capture").mockResolvedValue("[AHELPA:NEED_HELP: Review,INPUT,review]");
-      const detect = spyOn(getDriver(agentType), "detectOutcome");
+      const detect = spyOn(getHarnessDriver(agentType), "detectOutcome");
 
       await refreshSessionStatuses(db);
       await refreshSessionStatuses(db);

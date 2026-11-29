@@ -51,13 +51,13 @@ switch (command) {
       : args[roleIndex + 1];
     const model = args.includes("--model") ? args[args.indexOf("--model") + 1] : args[0] === "claude" ? (role === "advisor" ? "claude-fable-5-2" : "claude-sonnet-5-5")
       : args[0] === "codex" ? "gpt-6-astra" : args[0] === "gemini" ? "gemini-4-neon" : args[0] === "mistral" ? "mistral-large-4-0-3" : args[0] === "deepseek" ? "deepseek-v4-1-flash-1017" : args[0] === "deepseek-pi" ? "cc-switch-deep-seek/deepseek-flash" : args[0] === "devin" ? "swe-2-flash" : null;
-    const effort = args.includes("--effort") ? args[args.indexOf("--effort") + 1] : args[0] === "claude" && role === "advisor" ? "medium" : args[0] === "kimi" ? null : ["codex", "gemini", "devin"].includes(args[0]) ? "medium" : "high";
+    const effort = args.includes("--effort") ? args[args.indexOf("--effort") + 1] : args[0] === "claude" && role === "advisor" ? "medium" : args[0] === "kimi-code" ? null : ["codex", "gemini", "devin"].includes(args[0]) ? "medium" : "high";
     const id = args[0] + (role ? "-" + role : "") + "-fixture";
     const project = args[args.indexOf("--project") + 1];
     const task = args[args.indexOf("--task") + 1];
     const marker = task.match(/Remember this context marker for our next turn: ([a-f0-9-]+)\./)?.[1];
     const completionMarker = task.match(/a first line that is exactly ([^ ;]+);/)?.[1];
-    sessions[id] = { id, agent: args[0], harness: ["mistral", "deepseek"].includes(args[0]) ? "vibe" : args[0] === "deepseek-pi" ? "pi" : args[0] === "claude" ? "claude-code" : args[0] === "gemini" ? "agy" : args[0], project, task, marker, role, model, effort, status: ["reaped", "missing-native-id"].includes(scenario) ? "idle" : "draining",
+    sessions[id] = { id, agent: args[0], harness: ["mistral", "deepseek"].includes(args[0]) ? "vibe" : args[0] === "deepseek-pi" ? "pi" : args[0] === "kimi-code" ? "kimi" : args[0] === "claude" ? "claude-code" : args[0] === "gemini" ? "agy" : args[0], project, task, marker, role, model, effort, status: ["reaped", "missing-native-id"].includes(scenario) ? "idle" : "draining",
       agentResumeId: scenario === "missing-native-id" || scenario === "pi-late-native-id" ? null : ["mistral", "deepseek"].includes(args[0]) ? "01234567" : ["deepseek-pi", "gemini"].includes(args[0]) ? "01234567-89ab-4cde-8012-3456789abcde" : args[0] === "devin" ? "maddening-trawler" : "session_fixture" };
     save();
     // A linked worktree keeps its results in the main checkout and a link in the project.
@@ -486,14 +486,14 @@ describe.concurrent("closure gate", () => {
   });
 
   test("verifies Kimi resume readiness, a new task, and exact retained context", async () => {
-    const result = await runFixture("success", "kimi");
+    const result = await runFixture("success", "kimi-code");
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toContain("pass > kimi resume readiness, new turn, and context continuity");
+    expect(result.stdout).toContain("pass > kimi-code resume readiness, new turn, and context continuity");
     expect(result.calls.map((call) => call.command)).toEqual([
       "launch", "wait", "logs", "check", "kill", "check",
       "resume", "check", "task", "wait", "logs", "check", "kill", "check",
     ]);
-    expect(result.calls.find((call) => call.command === "task")?.args[0]).toBe("kimi-resumed-fixture");
+    expect(result.calls.find((call) => call.command === "task")?.args[0]).toBe("kimi-code-resumed-fixture");
     expect(result.stdout + result.stderr).not.toContain("fixture-token");
   });
 
@@ -505,18 +505,18 @@ describe.concurrent("closure gate", () => {
     ["resumed-extra-space", "missing or incorrect summary"],
     ["stale-first-turn", "missing or incorrect summary"],
   ])("rejects Kimi %s and cleans the current helper", async (scenario, message) => {
-    const result = await runFixture(scenario, "kimi");
+    const result = await runFixture(scenario, "kimi-code");
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toContain(message);
     expect(result.calls.at(-1)?.command).toBe("kill");
-    expect(result.stdout).not.toContain("pass > kimi");
+    expect(result.stdout).not.toContain("pass > kimi-code");
   });
 
   test("cleans the resumed helper if submitting its task fails", async () => {
-    const result = await runFixture("resumed-task-failure", "kimi");
+    const result = await runFixture("resumed-task-failure", "kimi-code");
     expect(result.exitCode).not.toBe(0);
     expect(result.calls.at(-1)?.command).toBe("kill");
-    expect(result.calls.at(-1)?.args[0]).toBe("kimi-resumed-fixture");
+    expect(result.calls.at(-1)?.args[0]).toBe("kimi-code-resumed-fixture");
   });
 
   test("skips the live Kimi run unless AHELPA_GATE_KIMI=1", async () => {
@@ -524,7 +524,7 @@ describe.concurrent("closure gate", () => {
     expect(result.exitCode).toBe(0);
     expect(result.calls.filter((call) => call.command === "launch").map((call) => call.args[0]))
       .toEqual(["claude", "claude", "codex"]);
-    expect(result.stdout).toContain("skip > kimi");
+    expect(result.stdout).toContain("skip > kimi-code");
     expect(result.stdout).toContain("skip > deepseek-pi");
   });
 
@@ -532,7 +532,7 @@ describe.concurrent("closure gate", () => {
     const result = await runFixture("success", "codex", true, "", "1");
     expect(result.exitCode).toBe(0);
     expect(result.calls.filter((call) => call.command === "launch").map((call) => call.args[0]))
-      .toEqual(["claude", "claude", "codex", "kimi"]);
+      .toEqual(["claude", "claude", "codex", "kimi-code"]);
     const launches = result.calls.filter((call) => call.command === "launch");
     expect(launches[0].args).not.toContain("--role");
     expect(launches[1].args.slice(-2)).toEqual(["--role", "worker"]);

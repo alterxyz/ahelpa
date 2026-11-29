@@ -174,7 +174,7 @@ bun test tests/e2e.test.ts
 
 ## Closure gate
 
-影响已安装 runtime 行为的改动，需要跑端到端 gate。它先运行测试、类型检查和构建，再用编译后的 `dist/ahelpa` 验证选中的 driver。场景依次为 Claude 默认 advisor、Claude 显式 worker、Codex 默认 worker。Kimi 真机场景走计费 provider，只在设置 `AHELPA_GATE_KIMI=1` 时运行；前三项同时校验 launch 返回和 check 保存的准确角色/模型/effort，使用各自独立的结果标记与证据目录。Codex 和 Kimi 使用稳定的 `tests/fixtures/closure` 工作区，Claude Code 使用仓库根目录；任务只允许访问指定任务文件和结果目录。
+影响已安装 runtime 行为的改动，需要跑端到端 gate。它先运行测试、类型检查和构建，再用编译后的 `dist/ahelpa` 验证选中的 driver。场景依次为 Claude 默认 advisor、Claude 显式 worker、Codex 默认 worker。Kimi Code（`kimi-code`）真机场景走计费 provider，只在设置 `AHELPA_GATE_KIMI=1` 时运行；前三项同时校验 launch 返回和 check 保存的准确角色/模型/effort，使用各自独立的结果标记与证据目录。Codex 和 Kimi 使用稳定的 `tests/fixtures/closure` 工作区，Claude Code 使用仓库根目录；任务只允许访问指定任务文件和结果目录。
 
 脚本为 gate 单独设置 `AHELPA_HOME` 和 `AHELPA_TMP_DIR`，因此它的 SQLite 状态、daemon、archive、FIFO 和任务文件不会干扰用户正在运行的 ahelpa session。helper CLI 仍使用正常的 OS home 和既有认证状态。
 
@@ -191,7 +191,7 @@ bun run closure:gate
 
 超时、任务文本回显和账号错误都会使 gate 失败。日志仅用于诊断，daemon 已回收 tmux 时也可以读取。检查失败时仍会尝试终止本轮启动的 helper，不处理其他 session。输出中的 evidence 目录保留 summary 和命令结果。 gate 先将自己的结果目录复制到 evidence，再移除自己在 fixture 中创建的交接文件，最后只停止本轮隔离的 daemon。
 
-Kimi（`AHELPA_GATE_KIMI=1`）还会在 `kill` 和 `resume` 后完成第二个任务。gate 要求保留原生 session ID、恢复后的 helper 处于等待新任务的 `needs_attention` 状态，并在新 summary 中准确写出第一轮记住的上下文标记。
+Kimi Code（`kimi-code`，`AHELPA_GATE_KIMI=1`）还会在 `kill` 和 `resume` 后完成第二个任务。gate 要求保留原生 session ID、恢复后的 helper 处于等待新任务的 `needs_attention` 状态，并在新 summary 中准确写出第一轮记住的上下文标记。
 
 验证已安装 binary 时，可指定可执行文件的绝对路径，使用同一套检查：
 

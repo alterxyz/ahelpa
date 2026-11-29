@@ -423,7 +423,7 @@ test("obsolete persisted delivery token is ignored across reopen, send and refre
   expect(db.getSession("session-test")?.status).toBe("needs_attention");
 });
 
-for (const agent of ["claude-code", "codex", "kimi"]) {
+for (const agent of ["claude-code", "codex", "kimi-code"]) {
   test(`${agent} launch registers before send and allows overlapping follow-up during confirmation`, async () => {
     spyOn(Tmux, "hasSession").mockResolvedValue(false);
     spyOn(Tmux, "create").mockResolvedValue();

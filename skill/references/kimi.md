@@ -1,12 +1,12 @@
 # ahelpa on Kimi Code
 
-Public name: `kimi`.
+Public name: `kimi-code` (until 2026-11-22 this was `kimi`; that name now runs Kimi K3 on Pi, see [pi.md](pi.md#the-kimi-name-kimi-k3-through-tokener)). Stored ID: `kimi`.
 
 Platform-specific guidance for using ahelpa with Kimi Code CLI, either as the host or as the helper.
 
 ## Binary Mapping
 
-- `ahelpa launch kimi ...` uses the `kimi` CLI
+- `ahelpa launch kimi-code ...` uses the `kimi` CLI
 - `ahelpa launch claude ...` uses the `claude` CLI
 - `ahelpa launch codex ...` uses the `codex` CLI
 
@@ -22,12 +22,12 @@ KIMI_CODE_NO_AUTO_UPDATE=1 kimi --auto
 
 `KIMI_CODE_NO_AUTO_UPDATE=1` is Kimi Code's canonical update flag; it prevents a CLI self-update from interrupting the persistent tmux helper. `--auto` is Kimi Code 2.x's Never Ask mode; older CLIs lack it, so the driver needs Kimi Code 2.x. On the first launch in a directory, ahelpa also selects **Trust and continue** automatically. Kimi persists that trust and may start project MCP servers supplied by the directory.
 
-Use `ahelpa launch kimi --safe ...` to launch with `--yolo` (Ask When Needed: routine edits and commands run, risky actions, questions, and plans still ask). It is passed explicitly because `default_permission_mode` in `config.toml` may be `auto`. In a linked worktree, safe mode also grants the result directory with `--add-dir`. The driver still automatically trusts the project directory. ahelpa records the safe posture and preserves it across resume; `resume --safe` can upgrade a default-posture record, while omission cannot downgrade a safe one. Safe mode is not a sandbox or another hard security boundary. Always use `--project` to choose the smallest useful working directory.
+Use `ahelpa launch kimi-code --safe ...` to launch with `--yolo` (Ask When Needed: routine edits and commands run, risky actions, questions, and plans still ask). It is passed explicitly because `default_permission_mode` in `config.toml` may be `auto`. In a linked worktree, safe mode also grants the result directory with `--add-dir`. The driver still automatically trusts the project directory. ahelpa records the safe posture and preserves it across resume; `resume --safe` can upgrade a default-posture record, while omission cannot downgrade a safe one. Safe mode is not a sandbox or another hard security boundary. Always use `--project` to choose the smallest useful working directory.
 
 ## Typical Workflow
 
 ```bash
-result=$(ahelpa launch kimi --task "Review the API contracts" --project /path/to/project)
+result=$(ahelpa launch kimi-code --task "Review the API contracts" --project /path/to/project)
 session_id=$(echo "$result" | jq -r .sessionId)
 token=$(echo "$result" | jq -r .ownerToken)
 
