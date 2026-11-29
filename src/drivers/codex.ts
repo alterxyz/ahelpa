@@ -2,7 +2,7 @@ import { defaultRuntimeLayout } from "../runtime-layout";
 import { turnHookCommand } from "../turn-hooks";
 import type { AgentDriver, DetectedOutcome, DetectedStatus, DriverRuntime, LaunchOptions, ModelSwitchOptions, ResumeOptions, StartupNotes, TaskSubmissionContext } from "./types";
 import { codexTrustNote, ModelSwitchAppliedError } from "./types";
-import { isTaskInstructionEcho } from "../file-handoff";
+import { isTaskInstructionEcho, TASK_INSTRUCTION_SUFFIX } from "../file-handoff";
 import { checkCodexReadiness } from "./codex-readiness";
 import { shellEscape } from "../shell";
 import { detectSentinelOutcome } from "./sentinels";
@@ -11,9 +11,37 @@ import { restoreCodexConfig, snapshotCodexConfig } from "./codex-config";
 import { getCodexCapabilities } from "./codex-capabilities";
 import { join, resolve } from "path";
 
+// Codex >=0.172 folds a long typed input (about 1000+ characters, which a task instruction reaches with a long project
+// path) into a "[Pasted Content N chars]" draft, and the Enter that follows the burst does not submit it.
+function codexPastedDraft(captureOutput: string): boolean {
+  const latest = [...captureOutput.matchAll(/^\s*›(?:\s+.*)?$/gmu)].at(-1);
+  return latest !== undefined && /^\s*›\s+\[Pasted Content \d+ chars\]\s*$/.test(latest[0]);
+}
+
+// Codex >=0.172 keeps no scrollback, so a long instruction's "›" row scrolls away for good once Codex starts answering.
+// What remains is the instruction's last sentence (wrapped anywhere, mid-word too) with the reply below it: a new turn
+// when that sentence shows more often than before the send and work sits between its latest copy and the latest
+// column-0 "›" row (the composer, its placeholder or a draft, or a menu's selected option; the bottom of the pane when
+// none is drawn). A copy at or below that row is an unsent draft.
+// ponytail: a re-sent identical instruction whose new copy pushed the old one off keeps the count equal and is not
+// confirmed here (as before this fallback existed): a spinner alone cannot tell it from Codex's own background work
+// above a message still in the composer.
+const INSTRUCTION_SUFFIX = new RegExp([...TASK_INSTRUCTION_SUFFIX]
+  .map((char) => char === " " ? "\\s+" : char.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+  .join("(?:\\n[^\\S\\n]*)?"), "g");
+function codexSubmittedInstructionAnswered(beforeOutput: string, captureOutput: string): boolean {
+  const before = [...beforeOutput.matchAll(INSTRUCTION_SUFFIX)].length;
+  const current = [...captureOutput.matchAll(INSTRUCTION_SUFFIX)];
+  const latest = current.at(-1);
+  if (latest?.index === undefined || current.length <= before) return false;
+  const boundary = [...captureOutput.matchAll(/^›(?:\s.*)?$/gmu)].at(-1)?.index ?? captureOutput.length;
+  return boundary > latest.index && codexHasStartedTask(captureOutput.slice(latest.index, boundary));
+}
+
+// A folded draft as the latest "›" row is unsent whatever an earlier turn left on screen above it.
 function codexNeedsSubmitNudge(captureOutput: string): boolean {
-  return isTaskInstructionEcho(captureOutput)
-    && !codexHasStartedTask(captureOutput);
+  return codexPastedDraft(captureOutput)
+    || (isTaskInstructionEcho(captureOutput) && !codexHasStartedTask(captureOutput));
 }
 
 function codexNeedsPromptNudge(captureOutput: string): boolean {
@@ -448,7 +476,8 @@ export const codexDriver: AgentDriver = {
       await runtime.sleep(500);
       const recentOutput = await runtime.capture(sessionId, 30);
       if (context?.beforeOutput !== undefined
-        && hasNewUserTurn(context.beforeOutput, recentOutput)) {
+        && (hasNewUserTurn(context.beforeOutput, recentOutput)
+          || codexSubmittedInstructionAnswered(context.beforeOutput, recentOutput))) {
         return true;
       }
       if (!nudged && codexNeedsSubmitNudge(recentOutput)) {
