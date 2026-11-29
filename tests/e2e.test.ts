@@ -19,6 +19,7 @@ const KEEP_ENV = ["PATH", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "TZ"];
 
 let root: string;
 let bin: string;
+let socketDir: string;
 let socket: string;
 let cli: string;
 let home: string;
@@ -36,7 +37,9 @@ const helperEnv = (host: Record<string, string | undefined>): Record<string, str
 beforeAll(() => {
   root = mkdtempSync(join(realpathSync(tmpdir()), "ahelpa-e2e-"));
   bin = join(root, "bin");
-  socket = join(root, "tmux.sock");
+  // Keep the Unix socket under /tmp so a long TMPDIR does not exceed the ~104-byte path limit.
+  socketDir = mkdtempSync("/tmp/ahelpa-e2e-tmux-");
+  socket = join(socketDir, "s");
   home = join(root, "home");
   cli = join(bin, "ahelpa");
   for (const dir of [bin, home]) mkdirSync(dir);
@@ -60,8 +63,9 @@ afterAll(() => {
   for (const line of Bun.spawnSync(["ps", "-A", "-o", "pid=,command="]).stdout.toString().split("\n")) {
     if (line.includes(`${cli} __daemon`)) try { process.kill(Number(line.trim().split(/\s+/)[0]), "SIGTERM"); } catch {}
   }
-  Bun.spawnSync([REAL_TMUX, "-S", socket, "kill-server"], { stdout: "ignore", stderr: "ignore" });
+  if (socket) Bun.spawnSync([REAL_TMUX, "-S", socket, "kill-server"], { stdout: "ignore", stderr: "ignore" });
   rmSync(root, { recursive: true, force: true });
+  if (socketDir) rmSync(socketDir, { recursive: true, force: true });
 });
 
 async function run(...args: string[]): Promise<string> {
