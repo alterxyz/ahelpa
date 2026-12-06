@@ -54,7 +54,11 @@
 
 **Messenger** — A lightweight polling subagent that checks helper status and reports results. A usage pattern, not a daemon component.
 
-**Archive** — The final snapshot saved under `~/.ahelpa/archive/<session-id>/`. Keeps `logs` useful after the tmux session is gone.
+**Archive** — The final snapshot saved under `~/.ahelpa/archive/<session-id>/`, with copies of `ask.md`, `task.md` and `summary.md`. Keeps `logs` useful after the tmux session is gone, and `--after` and `resume` working after the result directory is gone.
+
+**Workspace lifecycle** — A result directory, scratch and `--worktree` are working space (`src/workspace.ts`): scratch is removed when the helper is done; a `--worktree` nobody works in any more goes to the system Trash with its ignored files once it is clean, holds no submodule repository, and every commit on its branch is pushed or merged (git forgets it, the branch stays); a result directory goes to the system Trash a day after its session ended, in the daemon's background or on `clean`, once its task, ask and summary are archived and match, unless an unfinished session uses or reads it, it holds a `KEEP` file, or its project tracks `.ahelpa/` in git. Apart from scratch and git's own record of a collected worktree, nothing is deleted.
+
+**Worktree lock** — While a helper runs in a linked worktree, ahelpa holds `git worktree lock --reason "ahelpa <id> running"` on it: released when the session ends idle or dead or is killed, kept through `error` and `needs_attention`. ahelpa never takes over or releases a lock with another reason.
 
 **Session ops** — Operations on existing sessions: `send`, `capture`, `task`, `kill`, `logs`, `check`, `status`, `clean`.
 

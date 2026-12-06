@@ -6,9 +6,11 @@ import { codexTrustNote, type AgentDriver, type DriverRuntime, type HelperRole, 
 import * as daemon from "../daemon";
 import { activeSessionAncestorIds, getPendingLaunchNestingInfo, getSessionTreeId, getMaxActivePerTree, getMaxNestingDepth, listActiveSessionsInTree, readPositiveInt } from "../nesting";
 import { $ } from "bun";
-import { mkdirSync, existsSync, rmSync, rmdirSync, unlinkSync, statSync, realpathSync, readFileSync, symlinkSync, writeFileSync } from "fs";
+import { mkdirSync, existsSync, lstatSync, rmSync, rmdirSync, unlinkSync, statSync, realpathSync, readFileSync, symlinkSync, writeFileSync } from "fs";
 import { basename, dirname, isAbsolute, join, resolve, relative, sep } from "path";
 import { defaultRuntimeLayout, deliveryRootFor, mainCheckoutOf } from "../runtime-layout";
+import { lockWorktree, releaseWorktreeLock, type LockOutcome } from "../worktree-lock";
+import { Archive } from "../archive";
 import { isTaskInstructionEcho, ORIGINAL_ASK_UNAVAILABLE, planFileHandoff, planSessionHandoff, prepareFileHandoff, type FileHandoffPlan, type HandoffContext } from "../file-handoff";
 import { requireAuthorizedSession } from "../session-access";
 import { SESSION_STATUS } from "../session-lifecycle";
@@ -74,6 +76,9 @@ export interface LaunchResult {
   // Active sessions sharing this tree where at least one side may write. The
   // launch proceeds; evidence can no longer say whose change is whose.
   writerConflict?: WriterConflict[];
+  // For a helper in a linked worktree: whether ahelpa locked it for the run,
+  // or who already holds a lock. The launch proceeds either way.
+  worktreeLock?: LockOutcome;
 }
 
 export interface LaunchPlan {
@@ -112,6 +117,13 @@ export function worktreePathFor(projectPath: string, sessionId: string): string 
   return join(dirname(projectPath), `${basename(projectPath)}-worktrees`, sessionId);
 }
 
+// A handoff file of an earlier session: in its result directory while that
+// exists, else the copy archived when it settled.
+function handoffFile(sessionId: string, path: string, name: string): string {
+  if (existsSync(path)) return path;
+  return new Archive(defaultRuntimeLayout.archiveDir()).handoffPath(sessionId, name) ?? path;
+}
+
 function previousHandContext(db: StateDB, afterId: string): NonNullable<HandoffContext["previous"]> {
   const previous = db.getSession(afterId);
   if (!previous) throw new Error(`--after session not found: ${afterId}`);
@@ -119,11 +131,12 @@ function previousHandContext(db: StateDB, afterId: string): NonNullable<HandoffC
     throw new Error(`--after session ${afterId} stores a relative project path; its result files cannot be located from another directory`);
   }
   const plan = planSessionHandoff(previous);
+  const askPath = handoffFile(previous.id, plan.askPath, "ask.md");
   return {
     sessionId: previous.id,
-    taskCopyPath: plan.taskCopyPath,
-    ...(existsSync(plan.askPath) ? { askPath: plan.askPath, askIncomplete: readFileSync(plan.askPath, "utf8").startsWith(ORIGINAL_ASK_UNAVAILABLE) } : {}),
-    summaryPath: plan.summaryPath,
+    taskCopyPath: handoffFile(previous.id, plan.taskCopyPath, "task.md"),
+    ...(existsSync(askPath) ? { askPath, askIncomplete: readFileSync(askPath, "utf8").startsWith(ORIGINAL_ASK_UNAVAILABLE) } : {}),
+    summaryPath: handoffFile(previous.id, plan.summaryPath, "summary.md"),
     artifactsDir: plan.artifactsDir,
     ...(previous.baseCommit ? { baseCommit: previous.baseCommit } : {}),
   };
@@ -393,6 +406,22 @@ export async function createWorktree(source: string, path: string, sessionId: st
   }
 }
 
+// The worktree ahelpa made for a session (<main>-worktrees/<id>), checked out
+// again from its branch ahelpa/<id> when it is missing. Does nothing for any
+// other path, or when something is there.
+export async function restoreOwnWorktree(session: { id: string; projectPath: string; deliveryRoot?: string | null }): Promise<void> {
+  const main = session.deliveryRoot;
+  try { lstatSync(session.projectPath); return; } catch {}
+  if (!main || basename(session.projectPath) !== session.id
+    || dirname(session.projectPath) !== join(dirname(main), `${basename(main)}-worktrees`)) return;
+  const branch = `ahelpa/${session.id}`;
+  if ((await $`git -C ${main} rev-parse --verify --quiet ${`refs/heads/${branch}`}`.quiet().nothrow()).exitCode !== 0) return;
+  // A collection cut off after the move leaves git's record of the missing
+  // worktree, which would refuse the add. Only this one record is dropped.
+  await $`git -C ${main} worktree remove ${session.projectPath}`.quiet().nothrow();
+  await $`git -C ${main} worktree add ${session.projectPath} ${branch}`.quiet().nothrow();
+}
+
 export async function removeWorktree(source: string, path: string, sessionId: string): Promise<void> {
   await $`git -C ${source} worktree remove --force ${path}`.quiet().nothrow();
   await $`git -C ${source} branch -D ${`ahelpa/${sessionId}`}`.quiet().nothrow();
@@ -469,6 +498,7 @@ export async function executeLaunch(plan: LaunchPlan): Promise<LaunchResult> {
   let codexTrust: string | undefined;
   let codexHooksSkipped = false;
   let resultLink: string | null = null;
+  let worktreeLock: LockOutcome | null = null;
   try {
     if (plan.input.db.getSession(plan.sessionId)) {
       throw new Error(`Session ID already exists: ${plan.sessionId}`);
@@ -503,6 +533,8 @@ export async function executeLaunch(plan: LaunchPlan): Promise<LaunchResult> {
       await createWorktree(plan.worktreeSource, plan.input.projectPath, plan.sessionId);
       worktreeCreated = true;
     }
+    // While the helper runs, its linked worktree is locked against removal and prune.
+    worktreeLock = await lockWorktree(plan.input.projectPath, plan.sessionId);
     const baseCommit = await currentCommit(plan.input.projectPath);
     if (plan.input.role === "reviewer" && plan.handoffContext.previous) {
       plan.handoffContext.previous.baseCommit ??= baseCommit;
@@ -600,6 +632,8 @@ export async function executeLaunch(plan: LaunchPlan): Promise<LaunchResult> {
     if (resultLink) {
       try { unlinkSync(resultLink); } catch {}
     }
+    // Before removal: git refuses to remove a locked worktree.
+    if (worktreeLock?.state === "locked") await releaseWorktreeLock(plan.input.projectPath, plan.sessionId);
     if (worktreeCreated && plan.worktreeSource) {
       await removeWorktree(plan.worktreeSource, plan.input.projectPath, plan.sessionId);
     }
@@ -617,6 +651,7 @@ export async function executeLaunch(plan: LaunchPlan): Promise<LaunchResult> {
   if (plan.input.effort !== undefined) result.effort = plan.input.effort;
   if (plan.jobId) result.jobId = plan.jobId;
   if (plan.writerConflict.length > 0) result.writerConflict = plan.writerConflict;
+  if (worktreeLock) result.worktreeLock = worktreeLock;
   if (codexTrust) result.codexTrust = codexTrust;
   if (codexHooksSkipped) result.codexHooksSkipped = true;
   if (submissionUnconfirmed) {
@@ -652,6 +687,8 @@ export interface ResumeResult {
   codexTrust?: string;
   // Set when Codex asked to trust new or changed project hooks and the driver skipped them: the helper runs without them.
   codexHooksSkipped?: boolean;
+  // As on LaunchResult: the linked worktree's lock for this run.
+  worktreeLock?: LockOutcome;
 }
 
 export async function resume(input: ResumeInput): Promise<ResumeResult> {
@@ -679,6 +716,8 @@ export async function resume(input: ResumeInput): Promise<ResumeResult> {
       `Cannot resume: session ${input.sessionId} stores a relative project path and its original working directory is unknown. Launch a new session with an absolute --project path.`,
     );
   }
+  // A --worktree ahelpa removed once its work was pushed or merged comes back from its branch.
+  if (!existsSync(oldSession.projectPath)) await restoreOwnWorktree(oldSession);
   const projectPath = resolveProjectPath(oldSession.projectPath);
   const sourceHandoff = planSessionHandoff(oldSession);
 
@@ -713,6 +752,7 @@ export async function resume(input: ResumeInput): Promise<ResumeResult> {
   let codexTrust: string | undefined;
   let codexHooksSkipped = false;
   let resultLink: string | null = null;
+  let worktreeLock: LockOutcome | null = null;
   try {
     reserveSession(input.db, {
       id: sessionId,
@@ -742,6 +782,7 @@ export async function resume(input: ResumeInput): Promise<ResumeResult> {
       mailBudget: readPositiveInt(process.env.AHELPA_MAIL_BUDGET, 8),
     }, callerId, maxDepth);
     dbCreated = true;
+    worktreeLock = await lockWorktree(projectPath, sessionId);
     if (!existsSync(defaultRuntimeLayout.tmpDir)) mkdirSync(defaultRuntimeLayout.tmpDir, { recursive: true });
     mkdirSync(fileHandoff.scratchDir, { recursive: true });
     if (driver.turnHooks || driver.prepareLaunchFiles) {
@@ -760,8 +801,9 @@ export async function resume(input: ResumeInput): Promise<ResumeResult> {
     else if (existsSync(fileHandoff.taskFilePath)) throw new Error("Refusing to overwrite existing task file");
     handoffOwned = true;
     mkdirSync(fileHandoff.artifactsDir, { recursive: true });
-    writeFileSync(fileHandoff.askPath, existsSync(sourceHandoff.askPath)
-      ? readFileSync(sourceHandoff.askPath)
+    const sourceAsk = handoffFile(oldSession.id, sourceHandoff.askPath, "ask.md");
+    writeFileSync(fileHandoff.askPath, existsSync(sourceAsk)
+      ? readFileSync(sourceAsk)
       : `${ORIGINAL_ASK_UNAVAILABLE}\n`);
     resultLink = linkResultDir(fileHandoff);
     // Do not hand the new tmux session back until the driver's startup/trust
@@ -796,6 +838,7 @@ export async function resume(input: ResumeInput): Promise<ResumeResult> {
     if (dbCreated) {
       try { rollbackReservation(input.db, sessionId); } catch {}
     }
+    if (worktreeLock?.state === "locked") await releaseWorktreeLock(projectPath, sessionId);
     throw error;
   }
 
@@ -805,5 +848,6 @@ export async function resume(input: ResumeInput): Promise<ResumeResult> {
   if (oldSession.effort != null) result.effort = oldSession.effort;
   if (codexTrust) result.codexTrust = codexTrust;
   if (codexHooksSkipped) result.codexHooksSkipped = true;
+  if (worktreeLock) result.worktreeLock = worktreeLock;
   return result;
 }

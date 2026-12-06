@@ -17,6 +17,9 @@ import { inbox, mail } from "../src/commands/peer-mail";
 import { sendTask } from "../src/commands/session-ops";
 import { writeTurnHook } from "../src/turn-hooks";
 import { shellEscape } from "../src/shell";
+import { settle } from "../src/settle";
+import { Archive } from "../src/archive";
+import { currentLock, linkedWorktreeOf, lockReason } from "../src/worktree-lock";
 
 // A session in a linked git worktree keeps its results in the main checkout, so
 // `git worktree remove` cannot take them. Every fixture lives under the real
@@ -57,6 +60,15 @@ async function hostWorktree(name = "host-wt"): Promise<string> {
 }
 
 // The hook directory as it sits inside Codex's shell-quoted notify command.
+// A helper's linked worktree stays locked while it runs, so `git worktree
+// remove` refuses it; settling the helper releases the lock.
+async function finish(id: string, worktree: string): Promise<void> {
+  expect(currentLock(linkedWorktreeOf(worktree)!)).toBe(lockReason(id));
+  expect((await $`git -C ${main} worktree remove ${worktree}`.quiet().nothrow()).exitCode).not.toBe(0);
+  await settle(db, new Archive(join(root, "archive")), defaultWakeup, id, "idle", { status: "idle" });
+  expect(currentLock(linkedWorktreeOf(worktree)!)).toBeNull();
+}
+
 function notifyDir(dir: string): string {
   return `'\\''${dir}'\\''`;
 }
@@ -137,6 +149,7 @@ describe("--worktree keeps its results in the source repository", () => {
     writeFileSync(join(dir, "artifacts", "out.txt"), "evidence");
     expect(readFileSync(join(link, "summary.md"), "utf8")).toBe("done\n");
 
+    await finish(id, worktree);
     // Without --force: the worktree holds only ignored files and the link.
     const removed = await $`git -C ${main} worktree remove ${worktree}`.quiet().nothrow();
     expect(removed.stderr.toString()).toBe("");
@@ -199,6 +212,7 @@ describe("--project on a worktree the host made", () => {
     writeFileSync(join(dir, "summary.md"), "done\n");
     writeFileSync(join(dir, "artifacts", "out.txt"), "evidence");
 
+    await finish(id, worktree);
     const removed = await $`git -C ${main} worktree remove ${worktree}`.quiet().nothrow();
     expect(removed.stderr.toString()).toBe("");
     expect(removed.exitCode).toBe(0);
@@ -281,6 +295,7 @@ describe("resume in a linked worktree", () => {
       expect(command).toContain(`-s workspace-write -a never --add-dir ${shellEscape(dir)}`);
     }
 
+    await finish(id, worktree);
     const removed = await $`git -C ${main} worktree remove ${worktree}`.quiet().nothrow();
     expect(removed.exitCode).toBe(0);
     expect(readFileSync(join(dir, "ask.md"), "utf8")).toBe("ORIGINAL ASK");
@@ -312,6 +327,8 @@ describe("resume in a linked worktree", () => {
     expect(lstatOrNull(join(worktree, ".ahelpa", id))).toBeNull();
     expect(existsSync(join(main, ".ahelpa", id))).toBe(false);
     expect(db.listSessions().map(row => row.id)).toEqual(["old"]);
+    // The failed resume released the lock it took.
+    expect(currentLock(linkedWorktreeOf(worktree)!)).toBeNull();
   });
 
   test("a resumed reviewer excludes the source's directory and its own, link included", async () => {

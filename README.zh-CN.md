@@ -118,7 +118,7 @@ Helper 会在自己的 tmux session 中运行，拥有独立上下文。它读�
 | `logs <id> --token <tok>` | 读取 live 或 archived session output |
 | `resume <id> --token <tok> [--safe]` | 恢复已完成的 helper；已有 safe 姿态会自动继承 |
 | `status` | 显示所有 session、与调用方的关系和 daemon 状态 |
-| `clean` | 清理终端已退出的已结算记录和孤儿运行时文件 |
+| `clean` | 清理终端已退出的已结算记录和孤儿运行时文件；顺带把这些项目里过期的结果目录移进废纸篓 |
 | `daemon start\|stop` | 管理后台 session monitor |
 | `install-skill [--source <repo-or-path>]` | 为 Codex、Claude Code 和 Kimi Code CLI target 全局 hard-copy 安装 skill |
 | `version` | 显示已安装 runtime 版本 |
@@ -134,14 +134,16 @@ Helper 终端回收后，已完成会话仍保留状态、日志和恢复信息�
 | `~/.ahelpa/bin/ahelpa` | 已安装二进制 |
 | `~/.ahelpa/state.db` | SQLite session 状态 |
 | `~/.ahelpa/daemon.pid` | daemon PID 文件 |
-| `~/.ahelpa/archive/<id>/` | 终态 session 快照 |
+| `~/.ahelpa/archive/<id>/` | 终态 session 快照，以及 `ask.md`、`task.md`、`summary.md` 的副本（结果目录走了以后还在） |
 | `/tmp/ahelpa/<id>.pipe` | FIFO 唤醒管道 |
 | `/tmp/ahelpa/ahelpa-task-<id>.md` | 任务文件 |
 | `<project>/.ahelpa/<id>/summary.md` | helper 写入的总结 |
 | `<project>/.ahelpa/<id>/artifacts/` | helper 写入的支撑文件（patch、日志、报告；不放整树副本与缓存） |
-| `/tmp/ahelpa/scratch/<id>/` | helper 的 scratch（`$AHELPA_SCRATCH`，同时是它的 `TMPDIR`）：工作副本、缓存、测试临时目录；可回收，不是证据 |
+| `/tmp/ahelpa/scratch/<id>/` | helper 的 scratch（`$AHELPA_SCRATCH`，同时是它的 `TMPDIR`）：工作副本、缓存、测试临时目录；helper 结束时删除，不是证据 |
 | `<recipient-project>/.ahelpa/<id>/inbox/` | Peer 消息文件 |
 | `<sender-project>/.ahelpa/jobs/<job>/mail.jsonl` | Peer 投递 ledger |
+
+结果目录是干活的现场。会话结算时，`ask.md`、`task.md`、`summary.md` 拷进 archive。会话结束一天后，daemon（项目里另一个 helper 结算后，在后台做）或 `clean` 把整个 `<project>/.ahelpa/<id>/` 移进系统废纸篓，前提是没有活跃会话在用或在读它、副本也一致；之后 `--after`、`resume` 和 `wait` 读 archive 里的副本。项目文档要用的东西，放进项目本身，或在结果目录里放一个名为 `KEEP` 的文件。git 跟踪了 `.ahelpa/` 下任何文件的项目，从不回收。
 
 对 linked git worktree 中的 helper（`--worktree`，或 `--project` 指向 linked worktree），`<project>` 指主 checkout，因此 `git worktree remove` 删不掉这些文件；worktree 存在期间，其自身 `.ahelpa/<id>` 处的链接仍可用。
 

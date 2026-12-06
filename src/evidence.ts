@@ -3,6 +3,8 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSy
 import { dirname, join, relative, resolve, sep } from "path";
 import { createHash } from "crypto";
 import { planSessionHandoff } from "./file-handoff";
+import { Archive } from "./archive";
+import { defaultRuntimeLayout } from "./runtime-layout";
 import type { HelperRole } from "./drivers/types";
 
 // Objective facts a host can hold against summary.md. Archived sessions
@@ -207,7 +209,11 @@ export async function computeTargetFingerprint(projectPath: string, resultDirs: 
 export async function collectEvidence(subject: EvidenceSubject, options: EvidenceOptions = {}): Promise<Evidence> {
   const { summaryPath, sessionDeliveryDir, artifactsDir } = planSessionHandoff(subject);
   let summaryBytes = 0;
-  try { summaryBytes = statSync(summaryPath).size; } catch {}
+  // Once the result directory is reclaimed, the archived copy speaks for it.
+  try { summaryBytes = statSync(summaryPath).size; } catch {
+    const archived = new Archive(defaultRuntimeLayout.archiveDir()).handoffPath(subject.id, "summary.md");
+    try { if (archived) summaryBytes = statSync(archived).size; } catch {}
+  }
   const evidence: Evidence = { summaryBytes };
   try {
     const entries = readdirSync(artifactsDir, { recursive: true }).length;

@@ -1,6 +1,11 @@
-import { mkdirSync, writeFileSync, readFileSync, existsSync, statSync } from "fs";
+import { constants, copyFileSync, lstatSync, mkdirSync, renameSync, writeFileSync, readFileSync, existsSync, statSync } from "fs";
+import { randomBytes } from "crypto";
+import { join } from "path";
 import type { SessionStatus } from "./session-lifecycle";
 import type { SessionRecord } from "./state";
+
+// The files a host or a later hand reads from a result directory.
+export const HANDOFF_FILES = ["ask.md", "task.md", "summary.md"];
 
 // What the daemon keeps per settled session, and what `logs` reads back
 // after the tmux session is gone.
@@ -24,6 +29,26 @@ export class Archive {
     mkdirSync(dir, { recursive: true });
     const payload = { ...data, archivedAt: new Date().toISOString() };
     writeFileSync(`${dir}/message.json`, JSON.stringify(payload, null, 2));
+  }
+
+  // A copy of the task and the result beside the snapshot, so they outlive
+  // the session's result directory in the project, which is reclaimed.
+  saveHandoff(sessionId: string, sessionDir: string): void {
+    const dir = `${this.basePath}/${sessionId}`;
+    mkdirSync(dir, { recursive: true });
+    for (const name of HANDOFF_FILES) {
+      const source = join(sessionDir, name);
+      try { if (!lstatSync(source).isFile()) continue; } catch { continue; }
+      const temporary = join(dir, `.${name}.${randomBytes(6).toString("hex")}`);
+      copyFileSync(source, temporary, constants.COPYFILE_EXCL);
+      renameSync(temporary, join(dir, name));
+    }
+  }
+
+  // The archived copy of one handoff file, or null.
+  handoffPath(sessionId: string, name: string): string | null {
+    const path = `${this.basePath}/${sessionId}/${name}`;
+    try { return lstatSync(path).isFile() ? path : null; } catch { return null; }
   }
 
   get(sessionId: string): (ArchivedSession & { archivedAt?: string }) | null {

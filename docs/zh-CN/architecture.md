@@ -195,9 +195,18 @@ Host 每次直接 launch 都创建独立的 helper tree；不会对 host 的不�
 
 ## Archives
 
-Session settle 时，最终快照会保存到 `~/.ahelpa/archive/<session-id>/`。这样 tmux session 清理后，`logs` 仍能读取输出。Archive 由 daemon 或 inline refresh 在 settlement 中写入，显式 `kill` 也会在终止终端前写入；不会自动裁剪。
+Session settle 时，最终快照会保存到 `~/.ahelpa/archive/<session-id>/`。这样 tmux session 清理后，`logs` 仍能读取输出。Archive 由 daemon 或 inline refresh 在 settlement 中写入，显式 `kill` 也会在终止终端前写入；不会自动裁剪。结算提交之后，`ask.md`、`task.md`、`summary.md` 拷到快照旁边（draining 结束和 `kill` 时再拷一次），任务和结果因此比结果目录活得久；目录走了以后，`--after` 和 `resume` 读这些副本。
 
-保留的 SQLite 记录提供 owner 校验和 resume 设置。运行 `clean` 删除记录后，该 session 的带 token 的 `logs`、`resume` 调用不再可用；archive 和项目交接文件仍留在磁盘上。
+## 现场的去留
+
+helper 的结果目录、scratch 和 `--worktree` 都是干活的现场；`src/workspace.ts` 在活交出去以后让它们走，活跃会话的东西一概不碰。这些步骤都在结算事务之外，撤销不了结算。
+
+- **scratch** 在 helper 做完时删除：结算为 `dead`、`kill`，或 `idle` 之后 draining 结束。
+- **worktree 锁。** `src/worktree-lock.ts` 在 launch 和 resume 时，于 worktree 存在之后、helper 启动之前给 linked worktree 上锁（`git worktree lock --reason "ahelpa <id> running"`）；已经有锁就报告并原样留着。结算为 `idle` 或 `dead`、`kill`、draining 结束时解锁；`error` 和 `needs_attention` 保留，因为 helper 还可能继续。launch 或 resume 失败时先解锁再删 worktree，因为 git 不删上了锁的。只解原因是本会话的锁；每次上锁、解锁都是 5 秒不答就杀掉的 `git` 命令，解锁失败不抛错。
+- **`--worktree`**（`<project>-worktrees/<id>`，分支 `ahelpa/<id>`；host 用 `--project` 传进来的从不碰）在这些条件下走：helper 做完了，没有别的会话在里面干活（数据库里活跃、正在 launch，或终端还在），没上锁、git 没有为它保存 submodule 仓库（`<gitdir>/modules`，和 git 自己的规则一样）、没有未提交的改动，且 `git rev-list HEAD --not --exclude=ahelpa/<id> --branches --remotes` 为空，即每个提交都推过或合并了。先拿掉 ahelpa 自己指向主 checkout 结果的链接，把目录（连同被忽略的文件）改名为 `ahelpa-worktree-<id>-<时间>` 交给废纸篓命令，之后才用 `git worktree remove` 抹掉 git 对这个已不在的 worktree 的记录（`.git/worktrees/<id>` 下它的 index 和 HEAD 日志）；文件都在废纸篓里，分支保留。废纸篓这一步失败，目录和链接都放回。解锁时若还有别的会话在这个 worktree 里（resume 出来的 helper 会复用它），锁交给那个会话。
+- **结果目录。** 会话结算为 `idle` 或 `dead` 之后，daemon 安排一遍后台回收，看项目的 `.ahelpa/`（每个项目同时最多一遍；daemon 自己退出时等在途的做完，被停掉时可能留下一个改了名、留在原处的目录；daemon 之外的结算不安排）。归档快照说会话结束已超过一天、数据库和 tmux 里都不活跃、没有未结束的会话还要读它（运行中、正在 launch 或等 host 处理的会话的 `afterId`、`resumedFrom`）、里面没有 `KEEP` 文件的目录，先把 `ask.md`、`task.md`、`summary.md` 再拷进 archive；拷完逐字节一致（且至少有一个）的，改名为 `ahelpa-reclaimed-<id>-<时间>` 后交给平台的废纸篓命令，失败就改回原名并结束这一遍。每遍最多 20 个目录、最多 10 秒。这个行为之前的目录也这样补存副本。只考虑本运行时归档过的会话，`.ahelpa/` 里别的东西从不碰；除非 git 明确说不是仓库、或 `.ahelpa/` 下什么都没跟踪，整个项目跳过。git 运行时不带调用方的 `GIT_*` 变量。`clean` 对它删掉的记录所在的项目跑同样一遍，并解开这些记录的锁、删掉 scratch。这一遍还会再试着收项目里做完的 worktree。
+
+保留的 SQLite 记录提供 owner 校验和 resume 设置。运行 `clean` 删除记录后，该 session 的带 token 的 `logs`、`resume` 调用不再可用；archive 仍留在磁盘上，过期的结果目录进废纸篓（见「现场的去留」）。
 
 ## 模块地图
 
@@ -219,7 +228,9 @@ Session settle 时，最终快照会保存到 `~/.ahelpa/archive/<session-id>/`�
 | `nesting.ts` | Lineage 和 depth 校验 |
 | `runtime-layout.ts` | 文件系统路径约定 |
 | `tmux.ts` | tmux 命令封装 |
-| `archive.ts` | Archive 读写 |
+| `archive.ts` | Archive 读写，以及会话任务和结果的归档副本 |
+| `workspace.ts` | 删 scratch、收 `--worktree`、回收过期的结果目录 |
+| `worktree-lock.ts` | helper 跑着时锁住它的 linked worktree；只解本会话自己的锁 |
 | `drivers/sentinels.ts` | 暗号字符串和匹配规则 |
 | `drivers/types.ts` | `AgentDriver` 接口 |
 | `drivers/registry.ts` | 按 agent type 查找 driver |

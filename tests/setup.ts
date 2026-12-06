@@ -9,6 +9,9 @@ import { join } from "path";
 const testRoot = mkdtempSync(join(tmpdir(), "ahelpa-tests-"));
 process.env.AHELPA_HOME = join(testRoot, "state");
 process.env.AHELPA_TMP_DIR = join(testRoot, "runtime");
+// Never the real Trash: a test that reaches a reclaim without its own fake
+// command gets one that always fails, so the directory is renamed back.
+process.env.AHELPA_TRASH_COMMAND = "/usr/bin/false";
 
 afterAll(() => {
   // A test that reaches the real startDaemon leaves a detached daemon polling
