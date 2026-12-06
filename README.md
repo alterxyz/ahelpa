@@ -143,7 +143,7 @@ Completed sessions keep their status, logs, and resume metadata after the helper
 | `<recipient-project>/.ahelpa/<id>/inbox/` | Peer message files |
 | `<sender-project>/.ahelpa/jobs/<job>/mail.jsonl` | Peer delivery ledger |
 
-A result directory is working space. When its session settles, `ask.md`, `task.md` and `summary.md` are copied into the archive; a day after the session ended, once nothing is active and the copies match, the next helper that finishes in the project (or `clean`) moves the whole `<project>/.ahelpa/<id>/` to the system Trash. `--after` and `resume` then read the archived copies. Keep anything a project document needs inside the project itself, or put a file named `KEEP` in the result directory. A project whose git tracks anything under `.ahelpa/` is never reclaimed.
+A result directory is working space. When its session settles, `ask.md`, `task.md` and `summary.md` are copied into the archive. A day after the session ended, the daemon (in the background, once another helper in the project settles) or `clean` moves the whole `<project>/.ahelpa/<id>/` to the system Trash, provided no active session uses or reads it and the copies match; `--after`, `resume` and `wait` then read the archived copies. Keep anything a project document needs inside the project itself, or put a file named `KEEP` in the result directory. A project whose git tracks anything under `.ahelpa/` is never reclaimed.
 
 For a helper in a linked git worktree (`--worktree`, or `--project` on one), `<project>` is the main checkout, so `git worktree remove` cannot delete these files; a link at the worktree's own `.ahelpa/<id>` works while the worktree lives.
 

@@ -143,7 +143,7 @@ Helper 终端回收后，已完成会话仍保留状态、日志和恢复信息�
 | `<recipient-project>/.ahelpa/<id>/inbox/` | Peer 消息文件 |
 | `<sender-project>/.ahelpa/jobs/<job>/mail.jsonl` | Peer 投递 ledger |
 
-结果目录是干活的现场。会话结算时，`ask.md`、`task.md`、`summary.md` 拷进 archive；会话结束一天后，只要没有活跃的会话、副本也一致，项目里下一个做完的 helper（或 `clean`）会把整个 `<project>/.ahelpa/<id>/` 移进系统废纸篓。之后 `--after` 和 `resume` 读 archive 里的副本。项目文档要用的东西，放进项目本身，或在结果目录里放一个名为 `KEEP` 的文件。git 跟踪了 `.ahelpa/` 下任何文件的项目，从不回收。
+结果目录是干活的现场。会话结算时，`ask.md`、`task.md`、`summary.md` 拷进 archive。会话结束一天后，daemon（项目里另一个 helper 结算后，在后台做）或 `clean` 把整个 `<project>/.ahelpa/<id>/` 移进系统废纸篓，前提是没有活跃会话在用或在读它、副本也一致；之后 `--after`、`resume` 和 `wait` 读 archive 里的副本。项目文档要用的东西，放进项目本身，或在结果目录里放一个名为 `KEEP` 的文件。git 跟踪了 `.ahelpa/` 下任何文件的项目，从不回收。
 
 对 linked git worktree 中的 helper（`--worktree`，或 `--project` 指向 linked worktree），`<project>` 指主 checkout，因此 `git worktree remove` 删不掉这些文件；worktree 存在期间，其自身 `.ahelpa/<id>` 处的链接仍可用。
 
