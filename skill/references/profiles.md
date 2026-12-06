@@ -217,6 +217,28 @@ Uses the Pi harness with `magpie/tokener/kimi-k3` / `high` for both `worker` and
 **Runtime quirks**
 - Same driver as `deepseek-pi` and `glm`: no `--safe`, no runtime model switch; magpie must be running.
 
+## stealth-amber (on the `kimi` name)
+
+No public name of its own. Launched as `ahelpa launch kimi --model magpie/tokener/stealth-amber --effort high`: the same Pi driver and Tokener route as `kimi`, with a different model. magpie lists it as "Stealth Amber" (reported to be MiniMax-m4; not confirmed by the provider) with reasoning, images and a 1M-token context. Session IDs start with `kimi-`, so the ID alone does not say which model ran; read `model` in the launch output. Observation status (2026-12-06, Pi 1.7.0): two real tasks on this repository, one run each, both reviewed by the host. First impressions, not rates.
+
+**Best at**
+- Small, well-specified fixes with an acceptance command. Task 1 (a test file left `check.log` files under `/tmp/.ahelpa`; change only that test file): about 3 min, a 10-line diff following the file's existing project-under-scratch pattern, assertions untouched, the mutation shown red and the fix restored from a backup. Accepted as delivered.
+- A bounded change in core code with safety checks. Task 2 (a reclaim pass cut off by `daemon stop` left `.ahelpa/ahelpa-reclaimed-<id>-<time>/` behind for good; let the next pass finish it under the same per-session checks): about 5 min, about 17 lines in `src/workspace.ts` that reuse the existing checks, plus two tests. Unasked but right: it did not re-copy the handoff for a leftover, so the byte-for-byte comparison stays a real check, and it tested an edited-after-rename leftover and a name without a timestamp besides the two cases the brief named. Both mutations it ran were red; the host's own mutation was red too. No rework needed.
+- Scope and honesty: both diffs stayed inside `--scope`; both summaries listed what was not verified (no real daemon kill, Linux not run) and marked each suggestion "improvement" or "would misbehave" as asked.
+- Fast: request median 3.2–3.4 s, 90% within 8–15 s, longest 25 s; time to first token about 1.8–1.9 s; 49 requests, all returned 200.
+
+**Watch for**
+- It stops at the edge of `--scope` even where a project rule reaches past it: it named the zh-CN copy of the doc sentence it changed as a suggestion rather than editing it. When a change touches bilingual docs, put both files in the scope.
+- Cost is not visible: Pi shows no dollar figure for this model and magpie's usage log records tokens only. Tokens for the two tasks: about 55k fresh input, 19k output, 1.9M cache reads (cache hit rate 83–99%). Check the Tokener balance before bulk work.
+- Two tasks are not a track record. Not yet tried: open problems, reviews that decide shipping, long multi-stage work.
+
+**Give it**
+- What you would give `glm`: a clear spec naming the file and the existing pattern to follow, `--scope`, an acceptance command in `--check`, mutation steps, and a stop rule. With that it delivered without rework.
+- Not yet the review that decides shipping or open-ended work; compare it with `codex` or `claude` on such a task first.
+
+**Runtime quirks**
+- Same driver as `kimi`: no `--safe`, no runtime model switch; magpie must be running. Pi must list `magpie  tokener/stealth-amber`.
+
 ## devin
 
 Uses Devin CLI with `swe-2-flash` / `medium` (sent as `swe-2-flash-medium`) for both `worker` and `reviewer`, through a Devin account. On the Free plan this is the only model offered, and Cognition's post says SWE-2 Flash is free through 2026-11-30. Observation status (2026-11-19): only the integration spike and the closure gate, which are tiny tasks. No real helper work yet; the entries below are what those runs showed, not rates.
