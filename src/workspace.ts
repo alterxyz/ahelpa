@@ -30,6 +30,8 @@ const ACTIVE = new Set(["running", "draining", "needs_attention"]);
 const RECLAIM_LIMIT = 20;
 const RECLAIM_BUDGET_MS = 10_000;
 const TRASH_TIMEOUT_MS = 10_000;
+// A directory a pass renamed but did not get to move to the Trash.
+const RECLAIMED = /^ahelpa-reclaimed-(.+)-\d{8}T\d{6}Z$/;
 
 type Session = Pick<SessionRecord, "id" | "projectPath" | "deliveryRoot">;
 
@@ -227,7 +229,10 @@ async function projectTracksResults(root: string): Promise<boolean> {
 // git. Just before a directory goes, its ask.md, task.md and summary.md are
 // (re)copied into the archive and compared byte for byte; one with none of
 // them, or whose copy does not match, stays. That also covers directories from
-// before this behavior. The project's finished --worktrees are collected too.
+// before this behavior. A directory a stopped pass left renamed in place
+// (ahelpa-reclaimed-<id>-<time>) is handed to the Trash as it is, under the
+// same checks for <id>, if its handoff still matches the archive. The
+// project's finished --worktrees are collected too.
 // A pass stops at its first failed move and after 10 seconds. Returns the ids
 // moved. Never throws.
 export async function reclaimResults(db: StateDB, root: string, now: number = Date.now()): Promise<string[]> {
@@ -251,20 +256,28 @@ export async function reclaimResults(db: StateDB, root: string, now: number = Da
     }
     for (const entry of readdirSync(ahelpa, { withFileTypes: true })) {
       if (moved.length >= RECLAIM_LIMIT || Date.now() > deadline) break;
-      const id = entry.name;
-      if (!entry.isDirectory() || id === "jobs" || id.startsWith(".") || id.startsWith("ahelpa-")) continue;
+      if (!entry.isDirectory()) continue;
+      const leftover = RECLAIMED.exec(entry.name);
+      const id = leftover ? leftover[1] : entry.name;
+      if (!leftover && (id === "jobs" || id.startsWith(".") || id.startsWith("ahelpa-"))) continue;
       const row = db.getSession(id);
       if (row && (!FINAL.has(row.status) || row.launchPid)) continue;
       if (read.has(id)) continue;
       let ended;
       try { ended = archive.get(id); } catch { continue; }
       if (!ended || !FINAL.has(ended.status) || !(now - Date.parse(ended.archivedAt ?? "") >= RESULT_TTL_MS)) continue;
-      const dir = join(ahelpa, id);
+      const dir = join(ahelpa, entry.name);
       if (exists(join(dir, KEEP_MARKER))) continue;
       if (await Tmux.hasSession(id)) continue;
-      try { archive.saveHandoff(id, dir); } catch { continue; }
-      if (!handoffArchived(archive, dir, id)) continue;
-      if (!await trashUnder(dir, `ahelpa-reclaimed-${id}-${stamp(now)}`, command)) break;
+      if (leftover) {
+        // Already renamed, with its handoff archived before that: no second rename.
+        if (!handoffArchived(archive, dir, id)) continue;
+        if (!await moveToTrash(command, dir)) break;
+      } else {
+        try { archive.saveHandoff(id, dir); } catch { continue; }
+        if (!handoffArchived(archive, dir, id)) continue;
+        if (!await trashUnder(dir, `ahelpa-reclaimed-${id}-${stamp(now)}`, command)) break;
+      }
       moved.push(id);
     }
   } catch {}
@@ -279,7 +292,7 @@ export function resultRoot(session: SessionRecord): string {
 // Reclaiming runs in the background of the daemon only, one pass per project
 // at a time, so no settlement and no host command waits for it. A daemon that
 // exits on its own waits for passes in flight; one that is stopped may leave a
-// directory renamed in place, where it stays.
+// directory renamed in place, which the next pass in that project finishes.
 const inFlight = new Map<string, Promise<string[]>>();
 let background = false;
 
