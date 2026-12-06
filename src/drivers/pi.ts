@@ -17,7 +17,9 @@ const SPINNER = /^─+ ?[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]/u;
 const RESUME_HINT = /To resume this session:\s+pi\b.*?\s--session\s+([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/i;
 // Startup exits print at column 0 before the TUI starts; a session found in
 // another project asks to fork it, which only a human may answer.
-const STARTUP_FAILURE = /^(?:Error: .+|No session found matching .+|Fork this session into current directory\?.*)$|^ ?Warning: Model ".+" not found for provider .+$/m;
+// Pi's warning wraps on a narrow pane, so only its first line is matched.
+const UNKNOWN_MODEL = /^ ?Warning: Model "(.+?)" not found for provider "([^"]+)"/m;
+const STARTUP_FAILURE =/^(?:Error: .+|No session found matching .+|Fork this session into current directory\?.*)$|^ ?Warning: Model ".+" not found for provider .+$/m;
 const RUNNING: DetectedOutcome = { status: "running", needHelpTags: null };
 
 // prepareForTask receives no launch options, yet only the footer shows the
@@ -153,6 +155,8 @@ async function waitReady(sessionId: string, runtime: DriverRuntime): Promise<voi
   for (let attempt = 0; attempt < 30; attempt++) {
     await runtime.sleep(1000);
     const output = await runtime.capture(sessionId, 60);
+    const unknown = output.match(UNKNOWN_MODEL);
+    if (unknown) throw new Error(`Pi session ${sessionId} could not start: provider "${unknown[2]}" does not list model "${unknown[1]}". Run \`pi --list-models\` and pass an available model with --model.`);
     const failure = output.match(STARTUP_FAILURE)?.[0];
     if (failure) throw new Error(`Pi session ${sessionId} could not start: ${failure.trim()}`);
     if (!composerReady(output)) continue;
