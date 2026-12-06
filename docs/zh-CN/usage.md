@@ -461,7 +461,7 @@ ahelpa clean
 
 终端回收后，已完成记录仍供 `wait`、`logs` 和 `resume` 使用，直到显式运行 `clean`。`clean` 会保留连接活跃后代所需的已结算祖先记录，包括 resume 关联，避免拆散树配额或丢失 lineage。后代都已结算且终端退出后，这些记录才可删除。`clean` 不会删除 archive，也不会终止 live session，并保留仍在 draining 或需要介入的会话。
 
-项目里的结果目录会自己走。helper 一做完，它的 scratch 就删掉。会话结算时，`ask.md`、`task.md`、`summary.md` 拷进 `~/.ahelpa/archive/<id>/`。会话结束一天后，同一项目里下一个 helper 做完时（或运行 `clean` 时），整个 `.ahelpa/<id>/` 改名为 `ahelpa-reclaimed-<id>-<时间>` 并移进系统废纸篓：macOS 14 及以上用 `/usr/bin/trash`，其他系统用 `gio trash` 或 `trash-put`；`AHELPA_TRASH_COMMAND` 可以指定别的命令。会话还在运行、draining、等你处理或正在 launch，终端还在，这几个文件有哪个和归档副本不一致，或者根本没有归档副本（这个行为之前的会话），都不动。不删除任何东西。目录走了以后，`--after` 和 `resume` 读归档的 `ask.md`、`task.md`、`summary.md`；`artifacts/` 跟着一起走，想留的东西请拷进项目。
+项目里的结果目录会自己走。helper 一做完，它的 scratch 就删掉。会话结算时，`ask.md`、`task.md`、`summary.md` 拷进 `~/.ahelpa/archive/<id>/`。会话结束一天后，同一项目里下一个 helper 做完时（或运行 `clean` 时），整个 `.ahelpa/<id>/` 改名为 `ahelpa-reclaimed-<id>-<时间>` 并移进系统废纸篓：macOS 14 及以上用 `/usr/bin/trash`，其他系统用 `gio trash` 或 `trash-put`；`AHELPA_TRASH_COMMAND` 可以指定别的命令。走之前，先把它的 `ask.md`、`task.md`、`summary.md` 再拷进 archive 并逐字节比对，这也涵盖了这个行为之前留下的目录；三个文件一个都没有，或副本对不上的，留着。会话还在运行、draining、等你处理或正在 launch，或终端还在，都不动；目录里有名为 `KEEP` 的文件（里面写上原因）的，永远不回收；只考虑本运行时归档为已结束的会话的目录，`.ahelpa/` 里别的东西从不碰；项目的 git 跟踪了 `.ahelpa/` 下任何文件的，整个项目一概不回收，因为那个项目是有意留着结果的。不删除任何东西。目录走了以后，`--after` 和 `resume` 读归档的 `ask.md`、`task.md`、`summary.md`；`artifacts/` 跟着一起走，想留的东西请拷进项目，或在目录里放一个 `KEEP` 文件。
 
 ## Daemon 管理
 

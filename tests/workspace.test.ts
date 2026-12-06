@@ -75,7 +75,7 @@ async function finished(id: string, status: "idle" | "dead" | "error" | "needs_a
 }
 
 describe("reclaiming result directories", () => {
-  test("only a finished, inactive, archived session past a day goes, as one folder in the Trash", async () => {
+  test("only a finished, inactive session past a day goes, as one folder in the Trash, its handoff archived first", async () => {
     const gone = await finished("codex-000000000001", "idle", 2);
     const killed = await finished("codex-000000000002", "dead", 2);
     const fresh = await finished("codex-000000000003", "idle", 0.5);
@@ -85,18 +85,36 @@ describe("reclaiming result directories", () => {
     live.add("codex-000000000006");
     const edited = await finished("codex-000000000007", "idle", 2);
     writeFileSync(join(edited, "summary.md"), "edited after the snapshot");
-    // From before this behavior: no archived copy of its task or summary.
+    // From before this behavior: the archive has its end, but no copy of its task or summary yet.
     const legacy = join(project, ".ahelpa", "codex-000000000008");
     mkdirSync(legacy, { recursive: true });
     writeFileSync(join(legacy, "summary.md"), "old");
+    const legacyPath = join(defaultRuntimeLayout.archiveDir(), "codex-000000000008", "message.json");
     archive.save("codex-000000000008", { status: "idle" });
+    writeFileSync(legacyPath, JSON.stringify({ status: "idle", archivedAt: new Date(Date.now() - 30 * DAY).toISOString() }));
+    // Nothing to archive: no task, ask or summary.
+    const empty = join(project, ".ahelpa", "codex-000000000009");
+    mkdirSync(join(empty, "artifacts"), { recursive: true });
+    archive.save("codex-000000000009", { status: "dead" });
+    writeFileSync(join(defaultRuntimeLayout.archiveDir(), "codex-000000000009", "message.json"), JSON.stringify({ status: "dead", archivedAt: new Date(Date.now() - 30 * DAY).toISOString() }));
+    // Kept on purpose.
+    const kept = await finished("codex-000000000010", "idle", 2);
+    writeFileSync(join(kept, "KEEP"), "cited in a design note\n");
+    // Not an ahelpa session at all (no archive entry): something else put it there.
+    const foreign = join(project, ".ahelpa", "install-abc-1001");
+    mkdirSync(foreign, { recursive: true });
+    writeFileSync(join(foreign, "summary.md"), "not ours");
     mkdirSync(join(project, ".ahelpa", "jobs", "j1"), { recursive: true });
 
     const moved = await reclaimResults(db, project, Date.now());
-    expect(moved.sort()).toEqual(["codex-000000000001", "codex-000000000002"]);
-    for (const dir of [gone, killed]) expect(existsSync(dir)).toBe(false);
-    for (const dir of [fresh, running, waiting, live1, edited, legacy, join(project, ".ahelpa", "jobs")]) expect(existsSync(dir)).toBe(true);
-    expect(readdirSync(trash).sort().map((name) => name.replace(/-\d{8}T\d{6}Z$/, ""))).toEqual(["ahelpa-reclaimed-codex-000000000001", "ahelpa-reclaimed-codex-000000000002"]);
+    expect(moved.sort()).toEqual(["codex-000000000001", "codex-000000000002", "codex-000000000007", "codex-000000000008"]);
+    for (const dir of [gone, killed, edited, legacy]) expect(existsSync(dir)).toBe(false);
+    for (const dir of [fresh, running, waiting, live1, empty, kept, foreign, join(project, ".ahelpa", "jobs")]) expect(existsSync(dir)).toBe(true);
+    expect(readdirSync(trash).sort().map((name) => name.replace(/-\d{8}T\d{6}Z$/, ""))).toEqual(
+      ["codex-000000000001", "codex-000000000002", "codex-000000000007", "codex-000000000008"].map((id) => `ahelpa-reclaimed-${id}`));
+    // The archive holds the latest summary, and the legacy one was archived before it went.
+    expect(readFileSync(archive.handoffPath("codex-000000000007", "summary.md")!, "utf8")).toBe("edited after the snapshot");
+    expect(readFileSync(archive.handoffPath("codex-000000000008", "summary.md")!, "utf8")).toBe("old");
     // The task and the result stay in the archive.
     expect(readFileSync(archive.handoffPath("codex-000000000001", "summary.md")!, "utf8")).toBe("the summary");
   });
@@ -110,6 +128,17 @@ describe("reclaiming result directories", () => {
     process.env.AHELPA_TRASH_COMMAND = join(bin, "fake-trash");
     expect(await reclaimResults(db, project)).toEqual(["codex-000000000001"]);
     expect(existsSync(dir)).toBe(false);
+  });
+
+  test("a project that tracks its .ahelpa/ in git is left alone", async () => {
+    await repo();
+    const dir = await finished("codex-000000000001", "idle", 2);
+    await $`git -C ${project} add -f .ahelpa/codex-000000000001/summary.md`.quiet();
+    await $`git -C ${project} -c user.email=t@t -c user.name=t commit -q -m results`.quiet();
+    const untracked = await finished("codex-000000000002", "idle", 2);
+    expect(await reclaimResults(db, project)).toEqual([]);
+    for (const path of [dir, untracked]) expect(existsSync(path)).toBe(true);
+    expect((await $`git -C ${project} status --porcelain`.text()).trim()).toBe("");
   });
 
   test("a failed Trash command puts the directory back", async () => {

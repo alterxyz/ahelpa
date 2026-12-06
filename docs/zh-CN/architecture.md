@@ -204,7 +204,7 @@ helper 的结果目录、scratch 和 `--worktree` 都是干活的现场；`src/w
 - **scratch** 在 helper 做完时删除：结算为 `dead`、`kill`，或 `idle` 之后 draining 结束。
 - **worktree 锁。** `src/worktree-lock.ts` 在 launch 和 resume 时，于 worktree 存在之后、helper 启动之前给 linked worktree 上锁（`git worktree lock --reason "ahelpa <id> running"`）；已经有锁就报告并原样留着。结算为 `idle` 或 `dead`、`kill`、draining 结束时解锁；`error` 和 `needs_attention` 保留，因为 helper 还可能继续。launch 或 resume 失败时先解锁再删 worktree，因为 git 不删上了锁的。只解原因是本会话的锁；每次上锁、解锁都是 5 秒不答就杀掉的 `git` 命令，解锁失败不抛错。
 - **`--worktree`**（`<project>-worktrees/<id>`，分支 `ahelpa/<id>`；host 用 `--project` 传进来的从不碰）在这些条件下用 `git worktree remove` 删除，不带 `--force`：helper 做完了，worktree 没上锁、没有未提交的改动，且 `git rev-list HEAD --not --exclude=ahelpa/<id> --branches --remotes` 为空，即每个提交都推过或合并了。先拿掉 ahelpa 自己指向主 checkout 结果的链接，git 拒绝时放回。分支保留。
-- **结果目录。** 会话结算为 `idle` 或 `dead`、叫醒等待者之后，`reclaimResults` 看一遍项目的 `.ahelpa/`：归档快照说会话结束已超过一天、数据库和 tmux 里都不活跃、`ask.md`、`task.md`、`summary.md` 与归档副本逐字节一致的目录，改名为 `ahelpa-reclaimed-<id>-<时间>` 后交给平台的废纸篓命令；失败就改回原名。没有归档副本的目录（这个行为之前的）从不碰。每次最多 20 个。`clean` 对它删掉的记录所在的项目跑同样一遍。这一遍还会再试着收项目里做完的 worktree。
+- **结果目录。** 会话结算为 `idle` 或 `dead`、叫醒等待者之后，`reclaimResults` 看一遍项目的 `.ahelpa/`：归档快照说会话结束已超过一天、数据库和 tmux 里都不活跃、里面没有 `KEEP` 文件的目录，先把 `ask.md`、`task.md`、`summary.md` 再拷进 archive；拷完逐字节一致（且至少有一个）的，改名为 `ahelpa-reclaimed-<id>-<时间>` 后交给平台的废纸篓命令，失败就改回原名。这个行为之前的目录也这样补存副本。只考虑本运行时归档过的会话，`.ahelpa/` 里别的东西从不碰；项目的 git 跟踪了 `.ahelpa/` 下任何文件（`git ls-files -- .ahelpa`）的，整个项目跳过。每次最多 20 个。`clean` 对它删掉的记录所在的项目跑同样一遍。这一遍还会再试着收项目里做完的 worktree。
 
 保留的 SQLite 记录提供 owner 校验和 resume 设置。运行 `clean` 删除记录后，该 session 的带 token 的 `logs`、`resume` 调用不再可用；archive 和项目交接文件仍留在磁盘上。
 

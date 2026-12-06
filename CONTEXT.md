@@ -56,7 +56,7 @@
 
 **Archive** — The final snapshot saved under `~/.ahelpa/archive/<session-id>/`, with copies of `ask.md`, `task.md` and `summary.md`. Keeps `logs` useful after the tmux session is gone, and `--after` and `resume` working after the result directory is gone.
 
-**Workspace lifecycle** — A result directory, scratch and `--worktree` are working space (`src/workspace.ts`): scratch is removed when the helper is done; a `--worktree` is removed (no `--force`, branch kept) once it is clean and every commit on its branch is pushed or merged; a result directory goes to the system Trash a day after its session ended, once its archived copies match. Nothing of an active session is touched, and nothing is deleted.
+**Workspace lifecycle** — A result directory, scratch and `--worktree` are working space (`src/workspace.ts`): scratch is removed when the helper is done; a `--worktree` is removed (no `--force`, branch kept) once it is clean and every commit on its branch is pushed or merged; a result directory goes to the system Trash a day after its session ended, once its task, ask and summary are archived and match, unless it holds a `KEEP` file or its project tracks `.ahelpa/` in git. Nothing of an active session is touched, and nothing is deleted.
 
 **Worktree lock** — While a helper runs in a linked worktree, ahelpa holds `git worktree lock --reason "ahelpa <id> running"` on it: released when the session ends idle or dead or is killed, kept through `error` and `needs_attention`. ahelpa never takes over or releases a lock with another reason.
 

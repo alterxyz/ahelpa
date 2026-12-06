@@ -133,12 +133,28 @@ async function moveToTrash(command: string[], path: string): Promise<boolean> {
   return !existsSync(path);
 }
 
-// Result directories in <root>/.ahelpa/ whose session ended more than a day
-// ago, is not active, and whose handoff is archived go to the Trash, each
-// renamed first to ahelpa-reclaimed-<id>-<time> so it is easy to find there.
-// A directory without an archived copy (one from before this behavior) is
-// never touched. Also collects the project's finished --worktrees. Returns
-// the ids moved. Never throws.
+// A project that keeps its .ahelpa/ under version control has chosen to keep
+// it: reclaiming there would show up as deleted files in its repository. True
+// also when git cannot say in time.
+async function projectTracksResults(root: string): Promise<boolean> {
+  const tracked = await git(root, ["ls-files", "-z", "--", ".ahelpa"]);
+  if (tracked === null) return true;
+  return tracked.code === 0 && tracked.out.length > 0;
+}
+
+// A file named KEEP in a result directory keeps it: write why in it.
+export const KEEP_MARKER = "KEEP";
+
+// Result directories in <root>/.ahelpa/ of sessions this runtime archived as
+// ended more than a day ago go to the Trash, each renamed first to
+// ahelpa-reclaimed-<id>-<time> so it is easy to find there. Skipped: an
+// active session (database or tmux), a directory holding a KEEP file, and
+// every directory of a project whose .ahelpa/ is tracked by git. Just before
+// a directory goes, its ask.md, task.md and summary.md are (re)copied into
+// the archive and compared byte for byte; a directory with none of them, or
+// whose copy does not match, stays. That also covers directories from before
+// this behavior, which have no copy yet. Also collects the project's finished
+// --worktrees. Returns the ids moved. Never throws.
 export async function reclaimResults(db: StateDB, root: string, now: number = Date.now()): Promise<string[]> {
   const moved: string[] = [];
   try {
@@ -150,6 +166,7 @@ export async function reclaimResults(db: StateDB, root: string, now: number = Da
     }
     const command = trashCommand();
     if (!command) return moved;
+    if (await projectTracksResults(root)) return moved;
     const stamp = new Date(now).toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
     for (const entry of readdirSync(ahelpa, { withFileTypes: true })) {
       if (moved.length >= RECLAIM_LIMIT) break;
@@ -162,6 +179,8 @@ export async function reclaimResults(db: StateDB, root: string, now: number = Da
         if (!ended || !FINAL.has(ended.status) || !(now - Date.parse(ended.archivedAt ?? "") >= RESULT_TTL_MS)) continue;
         if (await Tmux.hasSession(id)) continue;
         const dir = join(ahelpa, id);
+        if (existsSync(join(dir, KEEP_MARKER))) continue;
+        archive.saveHandoff(id, dir);
         if (!handoffArchived(archive, dir, id)) continue;
         const holder = join(ahelpa, `ahelpa-reclaimed-${id}-${stamp}`);
         renameSync(dir, holder);
