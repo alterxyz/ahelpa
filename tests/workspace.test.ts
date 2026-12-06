@@ -187,6 +187,38 @@ describe("reclaiming result directories", () => {
     expect(await reclaimResults(db, project)).toEqual([]);
     for (const dir of [rearmed, flagged]) expect(existsSync(dir)).toBe(true);
   });
+
+  test("a directory a stopped pass left renamed in place goes to the Trash in the next pass", async () => {
+    const dir = await finished("codex-000000000001", "idle", 2);
+    const leftover = join(project, ".ahelpa", "ahelpa-reclaimed-codex-000000000001-20261130T101500Z");
+    renameSync(dir, leftover);
+    expect(await reclaimResults(db, project, Date.now())).toEqual(["codex-000000000001"]);
+    expect(existsSync(leftover)).toBe(false);
+    // Not renamed again: it is in the Trash under the name it already had.
+    expect(readdirSync(trash)).toEqual(["ahelpa-reclaimed-codex-000000000001-20261130T101500Z"]);
+  });
+
+  test("a renamed leftover whose checks fail stays where it is", async () => {
+    const kept = await finished("codex-000000000001", "idle", 2);
+    writeFileSync(join(kept, "KEEP"), "cited in a design note\n");
+    const keptLeftover = join(project, ".ahelpa", "ahelpa-reclaimed-codex-000000000001-20261130T101500Z");
+    renameSync(kept, keptLeftover);
+    // An id the archive does not know.
+    const foreign = join(project, ".ahelpa", "ahelpa-reclaimed-codex-000000000002-20261130T101500Z");
+    mkdirSync(foreign, { recursive: true });
+    writeFileSync(join(foreign, "summary.md"), "the summary");
+    // Changed after it was renamed: its handoff no longer matches the archive.
+    const edited = await finished("codex-000000000003", "idle", 2);
+    const editedLeftover = join(project, ".ahelpa", "ahelpa-reclaimed-codex-000000000003-20261130T101500Z");
+    renameSync(edited, editedLeftover);
+    writeFileSync(join(editedLeftover, "summary.md"), "edited after the rename");
+    // Not a name a pass ever gives a directory.
+    const unparsed = join(project, ".ahelpa", "ahelpa-reclaimed-codex-000000000004");
+    mkdirSync(unparsed, { recursive: true });
+    expect(await reclaimResults(db, project, Date.now())).toEqual([]);
+    for (const dir of [keptLeftover, foreign, editedLeftover, unparsed]) expect(existsSync(dir)).toBe(true);
+    expect(readdirSync(trash)).toEqual([]);
+  });
 });
 
 async function repo(): Promise<void> {

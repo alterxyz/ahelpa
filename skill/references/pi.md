@@ -1,6 +1,6 @@
 # Pi
 
-Public names: `deepseek-pi` (the `pi` nickname uses the same profile and prefix), `glm`, and `kimi`.
+Public names: `deepseek-pi` (the `pi` nickname uses the same profile and prefix), `glm`, `kimi`, and `minimax`.
 
 The `deepseek-pi` type is the official DeepSeek API backup for the subscription-first `deepseek` route (see [names](names.md)). Install `@earendil-works/pi-coding-agent` ≥ 1.4.0 (a Node.js program). Configure DeepSeek in CC-Switch and sync it to Pi so provider `cc-switch-deep-seek` exists. The terminal driver is tested with 1.5.0; 1.4.0 and newer are accepted, older releases are refused with an upgrade message. `ahelpa doctor deepseek-pi` checks installed metadata without executing the CLI or reading credentials; authentication remains unknown until launch.
 
@@ -34,6 +34,18 @@ The route is Tokener, a pay-as-you-go API, reached through the same local magpie
 There is no fallback entry: if Tokener fails, Pi reports the reason (for example `Pi: authentication failed (401|403)` or `Pi: rate limited (429)`) and the host decides what to use next.
 
 Verified 2026-11-22 with Pi 1.6.0 and magpie 0.1.4674: launch reached the composer and the footer read `(magpie) tokener/kimi-k3 • high`; a trivial task finished with `[AHELPA:DONE]`; on `/quit` Pi printed its session UUID, which ahelpa recorded; `resume` reopened the conversation and the model recalled the previous turn's answer without reading files. Pi's footer put that trivial first turn at about $0.14 (38k input tokens, 74k cache reads), so Tokener is not a flat-rate plan: keep briefs and attached context lean. Only `high` has been run; `low` and `max` come from magpie's model list.
+
+On 2026-12-06 Tokener did not list `tokener/kimi-k3`, and launch failed with `provider "magpie" does not list model "tokener/kimi-k3"`; pass another model with `--model` or use `minimax`.
+
+## The `minimax` name: MiniMax M4 through Tokener
+
+`minimax` (nickname `stealth-amber`) is a fourth public name on this same Pi driver, with the same limits as `glm` and `kimi`: launch and resume reject `--safe`, runtime `ahelpa model` switching is unsupported, and `--model <provider>/<model>` and `--effort` select at launch only. `worker` (default) and `reviewer` both use `magpie/tokener/stealth-amber` / `high`; the catalog offers efforts `low`, `high`, `max`; there is no `advisor`. New session IDs start with `minimax-`. It has a name of its own rather than replacing `kimi`'s default, so a `kimi-` session always ran Kimi K3.
+
+The route is the same Tokener provider in magpie as `kimi`. Prerequisites: Pi ≥ 1.4.0 and Node.js; Tokener added as a provider in magpie; Pi connected in magpie so `pi --list-models stealth` shows `magpie  tokener/stealth-amber`; magpie running. The model is MiniMax M4; Tokener serves it under the ID `stealth-amber` (magpie shows "Stealth Amber"), with reasoning, images and a 1M-token context.
+
+There is no fallback entry. When the Tokener balance runs out, Pi ends the turn with HTTP 402 `insufficient_credits` on screen and ahelpa reports `Pi: native turn failed` (observed 2026-12-06); top up or choose another helper.
+
+Verified 2026-12-06 with Pi 1.7.0: two real helper tasks through `--model magpie/tokener/stealth-amber` on the `kimi` name, each finishing with `[AHELPA:DONE]`, then a launch under this name (briefly called `amber` that day) that reached the composer with the footer `(magpie) tokener/stealth-amber • high` and worked until the balance ran out. Pi shows no dollar figure for this model, so cost is visible only on the Tokener account. Only `high` has been run; `low` and `max` come from magpie's model list.
 
 ## Terminal and permissions
 

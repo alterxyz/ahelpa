@@ -522,7 +522,8 @@ export async function daemonLoop(db: StateDB): Promise<void> {
       await Bun.sleep(POLL_MS);
     }
   }
-  // A pass cut off by the exit could leave a directory renamed but not moved.
+  // A pass cut off by the exit could leave a directory renamed but not moved;
+  // the next pass in that project hands it to the Trash.
   await reclaimsDone();
 }
 

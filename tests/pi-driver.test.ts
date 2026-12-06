@@ -115,7 +115,9 @@ test.each(["prepareForTask", "prepareForResume"] as const)("Pi %s has bounded st
     ['Error: Model "nosuchprov/x" not found. Use --list-models to see available models.\nbash-3.2$', "nosuchprov"],
     ["No session found matching 'abc'\nbash-3.2$", "No session found"],
     ["Session found in different project: /other\nFork this session into current directory? [y/N] ", "Fork this session"],
-    [screen(' Warning: Model "zz" not found for provider "p". Using custom model id.', { right: "zz • high" }), "custom model id"],
+    [screen(' Warning: Model "zz" not found for provider "p". Using custom model id.', { right: "zz • high" }), 'provider "p" does not list model "zz". Run `pi --list-models`'],
+    // On a narrow pane Pi wraps the warning; the reason must still name the model.
+    [screen(' Warning: Model "tokener/kimi-k3" not found for provider "magpie". Using custom\n model id.', { right: "tokener/kimi-k3 • high" }), 'provider "magpie" does not list model "tokener/kimi-k3"'],
   ]) await expect(driver[method]!("test", runtime([output]))).rejects.toThrow(message);
   // A resumed transcript's own errors are padded and do not stop startup.
   await driver[method]!("test", runtime([screen(" Error: This operation was aborted")]));
