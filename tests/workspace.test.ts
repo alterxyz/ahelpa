@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { $ } from "bun";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { StateDB } from "../src/state";
@@ -10,7 +10,7 @@ import { settle } from "../src/settle";
 import { defaultWakeup } from "../src/wakeup";
 import { defaultRuntimeLayout } from "../src/runtime-layout";
 import { planFileHandoff } from "../src/file-handoff";
-import { createWorktree, worktreePathFor } from "../src/commands/launch";
+import { createWorktree, restoreOwnWorktree, worktreePathFor } from "../src/commands/launch";
 import { collectWorktree, reclaimResults, releaseLock, RESULT_TTL_MS } from "../src/workspace";
 import { currentLock, linkedWorktreeOf, lockReason, lockWorktree, releaseWorktreeLock, unlockWorktree } from "../src/worktree-lock";
 import { clean, kill } from "../src/commands/session-ops";
@@ -146,10 +146,10 @@ describe("reclaiming result directories", () => {
     writeFileSync(failing, `#!/bin/sh\necho x >> ${JSON.stringify(join(scratch, "calls"))}\nexit 3\n`);
     chmodSync(failing, 0o755);
     process.env.AHELPA_TRASH_COMMAND = failing;
-    const dir = await finished("codex-000000000001", "idle", 2);
-    await finished("codex-000000000002", "idle", 2);
+    const dirs = [await finished("codex-000000000001", "idle", 2), await finished("codex-000000000002", "idle", 2)];
     expect(await reclaimResults(db, project)).toEqual([]);
-    expect(readFileSync(join(dir, "summary.md"), "utf8")).toBe("the summary");
+    for (const dir of dirs) expect(readFileSync(join(dir, "summary.md"), "utf8")).toBe("the summary");
+    expect(readdirSync(join(project, ".ahelpa")).sort()).toEqual(["codex-000000000001", "codex-000000000002"]);
     expect(readFileSync(join(scratch, "calls"), "utf8")).toBe("x\n");
   });
 
@@ -168,6 +168,9 @@ describe("reclaiming result directories", () => {
     db.createSession({ id: "codex-000000000002", parentId: "host", agentType: "codex", task: "review", ownerToken: "tok", projectPath: project, afterId: "codex-000000000001" });
     expect(await reclaimResults(db, project)).toEqual([]);
     expect(existsSync(dir)).toBe(true);
+    // Waiting for the host, it may still continue and read.
+    db.updateStatus("codex-000000000002", "error");
+    expect(await reclaimResults(db, project)).toEqual([]);
     db.updateStatus("codex-000000000002", "idle");
     expect(await reclaimResults(db, project)).toEqual(["codex-000000000001"]);
   });
@@ -252,13 +255,41 @@ describe("collecting a --worktree", () => {
     await $`git -C ${locked} worktree lock --reason ${"kept by hand"} ${locked}`.quiet();
     const hostMade = join(scratch, "host-wt");
     await $`git -C ${project} worktree add -q -b host-wt ${hostMade}`.quiet();
-    for (const [id, path] of [["codex-000000000001", dirty], ["codex-000000000002", unpushed], ["codex-000000000003", locked], ["codex-000000000004", hostMade]]) {
+    // A submodule initialized in the worktree keeps its repository in git's
+    // record of the worktree; its own commits may be nowhere else.
+    const lib = join(scratch, "lib");
+    mkdirSync(lib);
+    await $`git -C ${lib} init -q -b main`.quiet();
+    await $`git -C ${lib} -c user.email=t@t -c user.name=t commit -q --allow-empty -m lib`.quiet();
+    const withSubmodule = worktreePathFor(project, "codex-000000000005");
+    await createWorktree(project, withSubmodule, "codex-000000000005");
+    await $`git -C ${withSubmodule} -c protocol.file.allow=always submodule add -q ${lib} lib`.quiet();
+    await $`git -C ${withSubmodule} -c user.email=t@t -c user.name=t commit -q -m lib`.quiet();
+    await $`git -C ${join(withSubmodule, "lib")} -c user.email=t@t -c user.name=t commit -q --allow-empty -m local-fix`.quiet();
+    await $`git -C ${withSubmodule} -c user.email=t@t -c user.name=t commit -q -am pointer`.quiet();
+    await $`git -C ${project} merge -q --ff-only ahelpa/codex-000000000005`.quiet();
+    expect((await $`git -C ${withSubmodule} status --porcelain`.text()).trim()).toBe("");
+    for (const [id, path] of [["codex-000000000001", dirty], ["codex-000000000002", unpushed], ["codex-000000000003", locked], ["codex-000000000004", hostMade], ["codex-000000000005", withSubmodule]]) {
       expect({ id, removed: await collectWorktree(db, { id, projectPath: path, deliveryRoot: project }) }).toEqual({ id, removed: false });
       expect(existsSync(path)).toBe(true);
     }
     // Merged into main, the unpushed one is removable.
-    await $`git -C ${project} merge -q --ff-only ahelpa/codex-000000000002`.quiet();
+    await $`git -C ${project} -c user.email=t@t -c user.name=t merge -q --no-edit ahelpa/codex-000000000002`.quiet();
     expect(await collectWorktree(db, { id: "codex-000000000002", projectPath: unpushed, deliveryRoot: project })).toBe(true);
+  });
+
+  test("resume checks it out again after a collection cut off between the move and git", async () => {
+    await repo();
+    const path = worktreePathFor(project, "codex-000000000001");
+    await createWorktree(project, path, "codex-000000000001");
+    const session = { id: "codex-000000000001", projectPath: path, deliveryRoot: project };
+    renameSync(path, join(scratch, "moved-away"));
+    await restoreOwnWorktree(session);
+    expect((await $`git -C ${path} symbolic-ref HEAD`.text()).trim()).toBe("refs/heads/ahelpa/codex-000000000001");
+    // Something there is never replaced.
+    writeFileSync(join(path, "notes.txt"), "mine");
+    await restoreOwnWorktree(session);
+    expect(readFileSync(join(path, "notes.txt"), "utf8")).toBe("mine");
   });
 });
 

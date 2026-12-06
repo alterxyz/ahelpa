@@ -36,7 +36,7 @@ export async function settle(
   // scratch and worktree when draining ends. Dead: the helper is gone, so all
   // of it goes now. A session waiting for the host (error, needs_attention)
   // may continue and keeps everything.
-  if (session && status === SESSION_STATUS.Idle) await releaseLock(db, session);
+  if (session && status === SESSION_STATUS.Idle) try { await releaseLock(db, session); } catch {}
   if (session && status === SESSION_STATUS.Dead) await endSession(db, session);
   // Older result directories of this project that expired (daemon only, in the background).
   if (session && (status === SESSION_STATUS.Idle || status === SESSION_STATUS.Dead)) scheduleReclaim(db, resultRoot(session));

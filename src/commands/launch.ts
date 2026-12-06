@@ -6,7 +6,7 @@ import { codexTrustNote, type AgentDriver, type DriverRuntime, type HelperRole, 
 import * as daemon from "../daemon";
 import { activeSessionAncestorIds, getPendingLaunchNestingInfo, getSessionTreeId, getMaxActivePerTree, getMaxNestingDepth, listActiveSessionsInTree, readPositiveInt } from "../nesting";
 import { $ } from "bun";
-import { mkdirSync, existsSync, rmSync, rmdirSync, unlinkSync, statSync, realpathSync, readFileSync, symlinkSync, writeFileSync } from "fs";
+import { mkdirSync, existsSync, lstatSync, rmSync, rmdirSync, unlinkSync, statSync, realpathSync, readFileSync, symlinkSync, writeFileSync } from "fs";
 import { basename, dirname, isAbsolute, join, resolve, relative, sep } from "path";
 import { defaultRuntimeLayout, deliveryRootFor, mainCheckoutOf } from "../runtime-layout";
 import { lockWorktree, releaseWorktreeLock, type LockOutcome } from "../worktree-lock";
@@ -407,13 +407,18 @@ export async function createWorktree(source: string, path: string, sessionId: st
 }
 
 // The worktree ahelpa made for a session (<main>-worktrees/<id>), checked out
-// again from its branch ahelpa/<id>. Does nothing for any other path.
-async function restoreOwnWorktree(session: { id: string; projectPath: string; deliveryRoot?: string | null }): Promise<void> {
+// again from its branch ahelpa/<id> when it is missing. Does nothing for any
+// other path, or when something is there.
+export async function restoreOwnWorktree(session: { id: string; projectPath: string; deliveryRoot?: string | null }): Promise<void> {
   const main = session.deliveryRoot;
+  try { lstatSync(session.projectPath); return; } catch {}
   if (!main || basename(session.projectPath) !== session.id
     || dirname(session.projectPath) !== join(dirname(main), `${basename(main)}-worktrees`)) return;
   const branch = `ahelpa/${session.id}`;
   if ((await $`git -C ${main} rev-parse --verify --quiet ${`refs/heads/${branch}`}`.quiet().nothrow()).exitCode !== 0) return;
+  // A collection cut off after the move leaves git's record of the missing
+  // worktree, which would refuse the add. Only this one record is dropped.
+  await $`git -C ${main} worktree remove ${session.projectPath}`.quiet().nothrow();
   await $`git -C ${main} worktree add ${session.projectPath} ${branch}`.quiet().nothrow();
 }
 

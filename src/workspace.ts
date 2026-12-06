@@ -53,11 +53,11 @@ export async function removeScratch(sessionId: string): Promise<void> {
 }
 
 // Git with none of the caller's GIT_* variables (a daemon started from a hook
-// would otherwise inherit GIT_DIR), read-only locking, and a deadline. Null
-// when it timed out or its output could not be read in time.
+// would otherwise inherit GIT_DIR), untranslated messages, read-only locking,
+// and a deadline. Null when it timed out or its output could not be read in time.
 async function git(cwd: string, args: string[], timeoutMs = 5_000): Promise<{ code: number; out: string; err: string } | null> {
   try {
-    const env: Record<string, string | undefined> = { ...process.env, GIT_OPTIONAL_LOCKS: "0" };
+    const env: Record<string, string | undefined> = { ...process.env, GIT_OPTIONAL_LOCKS: "0", LC_ALL: "C" };
     for (const key of Object.keys(env)) if (key.startsWith("GIT_") && key !== "GIT_OPTIONAL_LOCKS") delete env[key];
     const proc = Bun.spawn(["git", "-C", cwd, ...args], { stdout: "pipe", stderr: "pipe", stdin: "ignore", env });
     let timedOut = false;
@@ -151,16 +151,19 @@ export function ownWorktree(session: Session): { path: string; main: string } | 
 }
 
 // A worktree ahelpa made goes to the Trash, whole and with its ignored files,
-// when no other session works in it, it is unlocked, has no uncommitted
-// change, and every commit on its branch is also on another branch or a
-// remote-tracking ref (pushed, or merged). git then forgets it; the branch
-// stays. Otherwise it stays where it is. Never throws.
+// when no other session works in it, it is unlocked, has no submodule
+// repository, has no uncommitted change, and every commit on its branch is
+// also on another branch or a remote-tracking ref (pushed, or merged). git
+// then forgets it; the branch stays. Otherwise it stays where it is. Never throws.
 export async function collectWorktree(db: StateDB, session: Session, now = Date.now()): Promise<boolean> {
   try {
     const own = ownWorktree(session);
     if (!own) return false;
     const worktree = linkedWorktreeOf(own.path);
     if (!worktree || currentLock(worktree) !== null) return false;
+    // As git itself refuses: a linked worktree's submodule repositories live in
+    // git's record of it (<gitdir>/modules), which goes when git forgets it.
+    if (exists(join(worktree.gitdir, "modules"))) return false;
     if (await otherSessionIn(db, own.path, session.id)) return false;
     const status = await git(own.path, ["status", "--porcelain", "-z", "--untracked-files=all"]);
     if (!status || status.code !== 0) return false;
@@ -177,7 +180,7 @@ export async function collectWorktree(db: StateDB, session: Session, now = Date.
       if (target) try { symlinkSync(target, link); } catch {}
       return false;
     }
-    // The directory is gone; this only drops git's record of it, nothing else.
+    // The directory is gone; this drops git's record of it (its index and HEAD log).
     await git(own.main, ["worktree", "remove", own.path]);
     return true;
   } catch { return false; }
@@ -217,8 +220,9 @@ async function projectTracksResults(root: string): Promise<boolean> {
 
 // Result directories in <root>/.ahelpa/ of sessions this runtime archived as
 // ended more than a day ago go to the Trash as ahelpa-reclaimed-<id>-<time>.
-// Skipped: an active session (database or tmux); one an active session still
-// reads (it was launched --after it, or resumed from it); a directory holding
+// Skipped: an active session (database or tmux); one a session that is not
+// finished (running, waiting for the host) still reads (it was launched
+// --after it, or resumed from it); a directory holding
 // a KEEP file; and every directory of a project whose .ahelpa/ is tracked by
 // git. Just before a directory goes, its ask.md, task.md and summary.md are
 // (re)copied into the archive and compared byte for byte; one with none of
@@ -240,10 +244,10 @@ export async function reclaimResults(db: StateDB, root: string, now: number = Da
     const command = trashCommand();
     if (!command || await projectTracksResults(root)) return moved;
     const archive = new Archive(defaultRuntimeLayout.archiveDir());
-    // Sessions still reading an earlier one's directory.
+    // Directories an unfinished session may still read (error waits for the host).
     const read = new Set<string>();
     for (const row of rows) {
-      if (ACTIVE.has(row.status) || row.launchPid) for (const id of [row.afterId, row.resumedFrom]) if (id) read.add(id);
+      if (ACTIVE.has(row.status) || row.status === "error" || row.launchPid) for (const id of [row.afterId, row.resumedFrom]) if (id) read.add(id);
     }
     for (const entry of readdirSync(ahelpa, { withFileTypes: true })) {
       if (moved.length >= RECLAIM_LIMIT || Date.now() > deadline) break;
@@ -273,8 +277,9 @@ export function resultRoot(session: SessionRecord): string {
 }
 
 // Reclaiming runs in the background of the daemon only, one pass per project
-// at a time, so no settlement and no host command waits for it. The daemon
-// waits for passes in flight before it exits.
+// at a time, so no settlement and no host command waits for it. A daemon that
+// exits on its own waits for passes in flight; one that is stopped may leave a
+// directory renamed in place, where it stays.
 const inFlight = new Map<string, Promise<string[]>>();
 let background = false;
 
