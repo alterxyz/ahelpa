@@ -66,8 +66,11 @@ describe("wait", () => {
   test("evidence checks share the wait deadline instead of extending it", async () => {
     db = new StateDB(TEST_DB);
     spyOn(daemon, "isDaemonRunning").mockReturnValue(true);
+    const project = join(scratch, "slow-pair");
+    rmSync(project, { recursive: true, force: true });
+    mkdirSync(project, { recursive: true });
     for (const id of ["slow-a", "slow-b"]) {
-      db.createSession({ id, parentId: "cli-root", agentType: "codex", task: "t", ownerToken: "tok", projectPath: "/tmp", checkCmd: "sleep 5" });
+      db.createSession({ id, parentId: "cli-root", agentType: "codex", task: "t", ownerToken: "tok", projectPath: project, checkCmd: "sleep 5" });
       db.updateStatus(id, "idle");
     }
     const started = Date.now();
@@ -76,12 +79,16 @@ describe("wait", () => {
 
     expect(Date.now() - started).toBeLessThan(3000);
     expect(results.map((result) => result.evidence?.check?.timedOut)).toEqual([true, true]);
+    rmSync(project, { recursive: true, force: true });
   });
 
   test("a single-session wait is bounded by its own timeout even when the check is slow", async () => {
     db = new StateDB(TEST_DB);
     spyOn(daemon, "isDaemonRunning").mockReturnValue(true);
-    db.createSession({ id: "slow-one", parentId: "cli-root", agentType: "codex", task: "t", ownerToken: "tok", projectPath: "/tmp", checkCmd: "sleep 5" });
+    const project = join(scratch, "slow-single");
+    rmSync(project, { recursive: true, force: true });
+    mkdirSync(project, { recursive: true });
+    db.createSession({ id: "slow-one", parentId: "cli-root", agentType: "codex", task: "t", ownerToken: "tok", projectPath: project, checkCmd: "sleep 5" });
     db.updateStatus("slow-one", "idle");
     const started = Date.now();
 
@@ -89,6 +96,7 @@ describe("wait", () => {
 
     expect(Date.now() - started).toBeLessThan(3000);
     expect(result.evidence?.check?.timedOut).toBe(true);
+    rmSync(project, { recursive: true, force: true });
   });
 
   test("identical checks for sessions in one project run once and each session gets its own log", async () => {
