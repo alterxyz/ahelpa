@@ -5,7 +5,7 @@
 // AHELPA_HOME and AHELPA_TMP_DIR. The real Claude/Codex/Kimi TUIs are covered
 // only by `bun run closure:gate`.
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { basename, join } from "path";
 import { shellEscape } from "../src/shell";
@@ -50,7 +50,9 @@ beforeAll(() => {
   // path_helper, Debian /etc/profile), so put the fake `kimi` back in front.
   writeFileSync(join(home, ".bash_profile"), `export PATH=${shellEscape(bin)}:"$PATH"\n`);
 
-  env = helperEnv(process.env);
+  // Result directories that expire go to this folder, never to the real Trash.
+  writeFileSync(join(bin, "fake-trash"), `#!/bin/sh\nmkdir -p ${shellEscape(join(root, "trash"))} && exec mv "$1" ${shellEscape(join(root, "trash"))}/\n`, { mode: 0o755 });
+  env = { ...helperEnv(process.env), AHELPA_TRASH_COMMAND: join(bin, "fake-trash") };
   // The release binary, built from this checkout (about 0.2 s): the daemon then
   // re-invokes the binary itself, a path `bun src/cli.ts` never takes.
   const build = Bun.spawnSync([process.execPath, "build", join(REPO, "src", "cli.ts"), "--compile", `--outfile=${cli}`],
@@ -172,6 +174,8 @@ test.concurrent("launch, wait, check, kill, resume, a second task, kill", async 
 
   await run("kill", resumed.sessionId, "--token", resumed.ownerToken);
   expect(hasSession(resumed.sessionId)).toBe(false);
+  // The helper is gone, and so is its scratch.
+  expect(existsSync(join(root, "run", "scratch", resumed.sessionId))).toBe(false);
 }, 90_000);
 
 test.concurrent("NEED_HELP stops the helper; send answers it and the helper finishes", async () => {
@@ -213,3 +217,94 @@ test.concurrent("kill mid-turn leaves no tmux session and no process of its tree
   for (let attempt = 0; attempt < 30 && [...tree.keys()].some(alive); attempt++) await Bun.sleep(100);
   expect([...tree].filter(([pid]) => alive(pid))).toEqual([]);
 }, 90_000);
+
+// The age of a settlement, as the archive records it.
+function ageArchive(id: string, days: number): void {
+  const path = join(ahelpaHome(), "archive", id, "message.json");
+  const archived = JSON.parse(readFileSync(path, "utf8"));
+  archived.archivedAt = new Date(Date.now() - days * 86_400_000).toISOString();
+  writeFileSync(path, JSON.stringify(archived));
+}
+
+async function waitFor(check: () => boolean, ms = 30_000): Promise<void> {
+  for (const end = Date.now() + ms; !check(); await Bun.sleep(200)) if (Date.now() > end) throw new Error("condition not met in time");
+}
+
+test.concurrent("a review hand and a resume still work after the first result directory is reclaimed", async () => {
+  const project = newProject("reclaim");
+  const first = await launch(project, "[fake:remember=reclaim-marker] write the parser");
+  expect((await wait(first.sessionId)).status).toBe("idle");
+  const firstDir = join(project, ".ahelpa", first.sessionId);
+  expect(summary(project, first.sessionId)).toContain("task: write the parser");
+  // Finished: the helper exits, draining ends, and its scratch goes; the task and summary are archived.
+  await waitFor(() => !hasSession(first.sessionId));
+  await waitFor(() => !existsSync(join(root, "run", "scratch", first.sessionId)));
+  expect(readFileSync(join(ahelpaHome(), "archive", first.sessionId, "summary.md"), "utf8")).toContain("task: write the parser");
+
+  // A day later, the next helper that finishes in this project reclaims the first result directory.
+  ageArchive(first.sessionId, 2);
+  const second = await launch(project, "add a test");
+  expect((await wait(second.sessionId)).status).toBe("idle");
+  // Reclaiming runs after the waiter is woken, so give it a moment.
+  await waitFor(() => existsSync(join(root, "trash")) && readdirSync(join(root, "trash")).some(name => name.startsWith(`ahelpa-reclaimed-${first.sessionId}-`)));
+  expect(existsSync(firstDir)).toBe(false);
+  // The newer one stays: it has not expired.
+  expect(existsSync(join(project, ".ahelpa", second.sessionId, "summary.md"))).toBe(true);
+
+  // A review hand still reads what the first was asked and what it reported.
+  const review = await launch(project, "review the parser", "--after", first.sessionId);
+  expect((await wait(review.sessionId)).status).toBe("idle");
+  const reviewTask = readFileSync(join(project, ".ahelpa", review.sessionId, "task.md"), "utf8");
+  const archivedSummary = join(ahelpaHome(), "archive", first.sessionId, "summary.md");
+  expect(reviewTask).toContain(`Its summary: ${archivedSummary}`);
+  expect(reviewTask).toContain(`Its task: ${join(ahelpaHome(), "archive", first.sessionId, "task.md")}`);
+
+  // And the first helper can still be resumed with its original ask.
+  const resumed = JSON.parse(await run("resume", first.sessionId, "--token", first.ownerToken)) as { sessionId: string; ownerToken: string };
+  expect(readFileSync(join(project, ".ahelpa", resumed.sessionId, "ask.md"), "utf8")).toContain("write the parser");
+  for (const [id, token] of [[resumed.sessionId, resumed.ownerToken], [review.sessionId, review.ownerToken], [second.sessionId, second.ownerToken]]) {
+    await run("kill", id, "--token", token);
+  }
+}, 120_000);
+
+test.concurrent("--worktree: locked while the helper runs, results in the main checkout, removed when done", async () => {
+  const project = newProject("worktree");
+  const git = (...args: string[]) => Bun.spawnSync(["git", "-c", "user.email=t@t", "-c", "user.name=t", "-C", project, ...args], { stdout: "pipe", stderr: "pipe" });
+  git("init", "-q", "-b", "main");
+  writeFileSync(join(project, ".gitignore"), ".ahelpa/\n");
+  git("add", ".gitignore");
+  git("commit", "-q", "-m", "init");
+  const helper = await launch(project, "[fake:hold] refactor in isolation", "--worktree");
+  const worktree = helper.projectPath;
+  expect(worktree).toBe(join(root, "worktree-worktrees", helper.sessionId));
+  const locked = join(project, ".git", "worktrees", helper.sessionId, "locked");
+  expect(readFileSync(locked, "utf8").trimEnd()).toBe(`ahelpa ${helper.sessionId} running`);
+  // Nobody can remove it while the helper works.
+  expect(git("worktree", "remove", worktree).exitCode).not.toBe(0);
+
+  await run("kill", helper.sessionId, "--token", helper.ownerToken);
+  // Clean and nothing on its branch that main lacks: removed, branch kept, results in the main checkout.
+  expect(existsSync(worktree)).toBe(false);
+  expect(git("branch", "--list", `ahelpa/${helper.sessionId}`).stdout.toString()).toContain(`ahelpa/${helper.sessionId}`);
+  expect(existsSync(join(project, ".ahelpa", helper.sessionId, "task.md"))).toBe(true);
+  expect(existsSync(join(root, "run", "scratch", helper.sessionId))).toBe(false);
+
+  // Resuming it checks the worktree out again from its branch, locked for the new helper.
+  const resumed = JSON.parse(await run("resume", helper.sessionId, "--token", helper.ownerToken)) as { sessionId: string; ownerToken: string };
+  expect(existsSync(worktree)).toBe(true);
+  expect(readFileSync(join(project, ".git", "worktrees", helper.sessionId, "locked"), "utf8").trimEnd()).toBe(`ahelpa ${resumed.sessionId} running`);
+  await run("kill", resumed.sessionId, "--token", resumed.ownerToken);
+}, 90_000);
+
+test.concurrent("a wait that times out leaves the helper running; kill then ends it", async () => {
+  const project = newProject("timeout");
+  const helper = await launch(project, "[fake:hold] a long job");
+  const timedOut = JSON.parse(await run("wait", helper.sessionId, "--timeout", "1")) as Waited;
+  expect(timedOut.status).toBe("still_running");
+  expect((await row(helper.sessionId)).status).toBe("running");
+  expect(hasSession(helper.sessionId)).toBe(true);
+  await run("kill", helper.sessionId, "--token", helper.ownerToken);
+  expect((await row(helper.sessionId)).status).toBe("dead");
+  expect(existsSync(join(project, ".ahelpa", helper.sessionId, "task.md"))).toBe(true);
+}, 90_000);
+
