@@ -151,7 +151,7 @@ ahelpa launch claude --role reviewer --after "$impl_id" --file ./review.md
 ahelpa launch codex --worktree --file ./task.md --project /path/to/project
 ```
 
-ahelpa 会在 `<project 的父目录>/<project 名>-worktrees/<session-id>` 创建 worktree，分支为 `ahelpa/<session-id>`，从 `HEAD` 分出（未提交的改动不在其中）。helper 的 `projectPath` 就是该 worktree，但结果不落在那里：`git worktree remove` 会连同 worktree 里被忽略的 `.ahelpa/` 一起删除，所以结果写到源仓库的 `.ahelpa/<id>/`（任务里写的是这个绝对路径）。worktree 存在期间，`<worktree>/.ahelpa/<id>` 处有一个指向结果的链接，惯用的相对路径照常可用。session 记录了结果所在位置，因此 worktree 删除后，`wait` evidence、`--after` 和 `task` 仍能找到它们（`resume` 仍要求 worktree 目录存在）。项目必须是 git 仓库，否则 `launch` 报错。ahelpa 不会删除已交付的 worktree（launch 在返回前失败时会回滚自己建的那个）；用完后执行 `git worktree remove <path> && git branch -D ahelpa/<session-id>`，这只会删掉链接，结果仍留在源仓库。请保持 `.ahelpa/` 被 git 忽略：否则链接是未跟踪文件，不带 `--force` 的 `git worktree remove` 会拒绝执行。`--project` 指向你自己创建的 linked worktree 时同样适用。此前启动的 session，以及 git 元数据无法定位主 checkout 的项目（子模块、bare 仓库或 `--separate-git-dir`、已被移动的主 checkout），结果仍在 `<projectPath>/.ahelpa/<id>/`；若移动了源仓库，已启动的 session 仍指向其旧位置。`--safe` 下，Codex、Claude 和 Kimi 通过 `--add-dir` 获得这一个结果目录的写权限。新 worktree 里没有安装依赖，安装步骤要写进任务或放在 `--check` 命令最前面。
+ahelpa 会在 `<project 的父目录>/<project 名>-worktrees/<session-id>` 创建 worktree，分支为 `ahelpa/<session-id>`，从 `HEAD` 分出（未提交的改动不在其中）。helper 的 `projectPath` 就是该 worktree，但结果不落在那里：`git worktree remove` 会连同 worktree 里被忽略的 `.ahelpa/` 一起删除，所以结果写到源仓库的 `.ahelpa/<id>/`（任务里写的是这个绝对路径）。worktree 存在期间，`<worktree>/.ahelpa/<id>` 处有一个指向结果的链接，惯用的相对路径照常可用。session 记录了结果所在位置，因此 worktree 删除后，`wait` evidence、`--after` 和 `task` 仍能找到它们；ahelpa 删掉的 worktree，`resume` 会从它的分支重新检出。项目必须是 git 仓库，否则 `launch` 报错。helper 干活期间，ahelpa 锁住这个 worktree（`git worktree lock --reason "ahelpa <id> running"`，以 `worktreeLock` 报告），谁也不能把它从 helper 脚下删掉；会话以 idle 或 dead 结束、或被 kill 时解锁，等你处理时（`error`、`needs_attention`）保留。helper 做完后（以 dead 结束、被 kill，或 draining 结束），只要没有未提交的改动、分支上的每个提交也在别的分支或远端跟踪引用上（推过了，或已合并），ahelpa 就用 `git worktree remove` 删掉它，不带 `--force`；分支 `ahelpa/<session-id>` 保留。否则 worktree 留着，项目里之后做完的 helper 或 `clean` 会再试。你自己建、用 `--project` 传进来的 worktree 一样上锁，但从不删。launch 在返回前失败时会回滚自己建的 worktree；删 worktree 只会删掉链接，结果仍留在源仓库。请保持 `.ahelpa/` 被 git 忽略：否则链接是未跟踪文件，不带 `--force` 的 `git worktree remove` 会拒绝执行。`--project` 指向你自己创建的 linked worktree 时同样适用。此前启动的 session，以及 git 元数据无法定位主 checkout 的项目（子模块、bare 仓库或 `--separate-git-dir`、已被移动的主 checkout），结果仍在 `<projectPath>/.ahelpa/<id>/`；若移动了源仓库，已启动的 session 仍指向其旧位置。`--safe` 下，Codex、Claude 和 Kimi 通过 `--add-dir` 获得这一个结果目录的写权限。新 worktree 里没有安装依赖，安装步骤要写进任务或放在 `--check` 命令最前面。
 
 
 ### 启动要多久
@@ -460,6 +460,8 @@ ahelpa clean
 ```
 
 终端回收后，已完成记录仍供 `wait`、`logs` 和 `resume` 使用，直到显式运行 `clean`。`clean` 会保留连接活跃后代所需的已结算祖先记录，包括 resume 关联，避免拆散树配额或丢失 lineage。后代都已结算且终端退出后，这些记录才可删除。`clean` 不会删除 archive，也不会终止 live session，并保留仍在 draining 或需要介入的会话。
+
+项目里的结果目录会自己走。helper 一做完，它的 scratch 就删掉。会话结算时，`ask.md`、`task.md`、`summary.md` 拷进 `~/.ahelpa/archive/<id>/`。会话结束一天后，同一项目里下一个 helper 做完时（或运行 `clean` 时），整个 `.ahelpa/<id>/` 改名为 `ahelpa-reclaimed-<id>-<时间>` 并移进系统废纸篓：macOS 14 及以上用 `/usr/bin/trash`，其他系统用 `gio trash` 或 `trash-put`；`AHELPA_TRASH_COMMAND` 可以指定别的命令。会话还在运行、draining、等你处理或正在 launch，终端还在，这几个文件有哪个和归档副本不一致，或者根本没有归档副本（这个行为之前的会话），都不动。不删除任何东西。目录走了以后，`--after` 和 `resume` 读归档的 `ask.md`、`task.md`、`summary.md`；`artifacts/` 跟着一起走，想留的东西请拷进项目。
 
 ## Daemon 管理
 

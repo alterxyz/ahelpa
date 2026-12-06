@@ -118,7 +118,7 @@ Choose roles by task: `claude` defaults to `advisor`, with `worker` for executio
 | `logs <id> --token <tok>` | Read live or archived session output |
 | `resume <id> --token <tok> [--safe]` | Resume a completed helper; an existing safe posture is inherited |
 | `status` | Show all sessions, caller relationship, and daemon state |
-| `clean` | Remove settled records whose terminals have exited, and orphan runtime files |
+| `clean` | Remove settled records whose terminals have exited, and orphan runtime files; also moves expired result directories of their projects to the Trash |
 | `daemon start\|stop` | Manage the background session monitor |
 | `install-skill [--source <repo-or-path>]` | Hard-copy the global skill for Codex, Claude Code, and Kimi Code CLI targets |
 | `version` | Print the installed runtime version |
@@ -134,14 +134,16 @@ Completed sessions keep their status, logs, and resume metadata after the helper
 | `~/.ahelpa/bin/ahelpa` | Installed binary |
 | `~/.ahelpa/state.db` | SQLite session state |
 | `~/.ahelpa/daemon.pid` | Daemon PID file |
-| `~/.ahelpa/archive/<id>/` | Final session snapshots |
+| `~/.ahelpa/archive/<id>/` | Final session snapshots, with copies of `ask.md`, `task.md` and `summary.md` that outlive the result directory |
 | `/tmp/ahelpa/<id>.pipe` | FIFO wakeup pipes |
 | `/tmp/ahelpa/ahelpa-task-<id>.md` | Task files |
-| `/tmp/ahelpa/scratch/<id>/` | Helper scratch (`$AHELPA_SCRATCH`, its `TMPDIR`): working copies, caches, test temp; reclaimable, never evidence |
+| `/tmp/ahelpa/scratch/<id>/` | Helper scratch (`$AHELPA_SCRATCH`, its `TMPDIR`): working copies, caches, test temp; removed when the helper is done, never evidence |
 | `<project>/.ahelpa/<id>/summary.md` | Helper-written summary |
 | `<project>/.ahelpa/<id>/artifacts/` | Helper-written supporting files |
 | `<recipient-project>/.ahelpa/<id>/inbox/` | Peer message files |
 | `<sender-project>/.ahelpa/jobs/<job>/mail.jsonl` | Peer delivery ledger |
+
+A result directory is working space. When its session settles, `ask.md`, `task.md` and `summary.md` are copied into the archive; a day after the session ended, once nothing is active and the copies match, the next helper that finishes in the project (or `clean`) moves the whole `<project>/.ahelpa/<id>/` to the system Trash. `--after` and `resume` then read the archived copies. Keep anything a project document needs inside the project itself.
 
 For a helper in a linked git worktree (`--worktree`, or `--project` on one), `<project>` is the main checkout, so `git worktree remove` cannot delete these files; a link at the worktree's own `.ahelpa/<id>` works while the worktree lives.
 

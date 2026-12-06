@@ -201,7 +201,16 @@ The actual caller is the existing SQLite session named by `AHELPA_PARENT_ID`, in
 
 ## Archives
 
-When a session settles, a final snapshot is saved under `~/.ahelpa/archive/<session-id>/`. This keeps `logs` useful after the tmux session has been cleaned up. Archives are written by the daemon (or inline refresh) during settlement and by explicit `kill` before terminal termination; they are not automatically pruned.
+When a session settles, a final snapshot is saved under `~/.ahelpa/archive/<session-id>/`. This keeps `logs` useful after the tmux session has been cleaned up. Archives are written by the daemon (or inline refresh) during settlement and by explicit `kill` before terminal termination; they are not automatically pruned. After the settlement commits, `ask.md`, `task.md` and `summary.md` are copied beside the snapshot (again when draining ends and on `kill`), so the task and the result outlive the result directory; `--after` and `resume` read these copies once it is gone.
+
+## Workspace lifecycle
+
+A helper's result directory, scratch and `--worktree` are working space; `src/workspace.ts` lets them go once the work is out, and touches nothing of an active session. The steps run outside the settlement transaction and never undo it.
+
+- **Scratch** is removed when the helper is done: settlement as `dead`, `kill`, or the end of draining after `idle`.
+- **Worktree lock.** `src/worktree-lock.ts` locks a linked worktree at launch and resume (`git worktree lock --reason "ahelpa <id> running"`), after it exists and before the helper starts; an existing lock is reported and left alone. Settlement as `idle` or `dead`, `kill`, and the end of draining release it; `error` and `needs_attention` keep it, since the helper may continue. A failed launch or resume releases it before removing the worktree, because git refuses to remove a locked one. Only a lock whose reason is this session's is ever released; every lock or unlock is a `git` call killed after 5 seconds, and a failed release is not raised.
+- **A `--worktree`** (`<project>-worktrees/<id>` on branch `ahelpa/<id>`, never a worktree the host passed with `--project`) is removed with `git worktree remove`, without `--force`, when the helper is done, the worktree is unlocked and clean, and `git rev-list HEAD --not --exclude=ahelpa/<id> --branches --remotes` is empty: every commit is pushed or merged. ahelpa's own link into the main checkout's results is taken out first and put back if git refuses. The branch stays.
+- **Result directories.** After a session settles as `idle` or `dead`, and after the wakeup, `reclaimResults` looks at the project's `.ahelpa/`: a directory whose archived snapshot says its session ended more than a day ago, whose session is not active in the database or tmux, and whose `ask.md`, `task.md` and `summary.md` are byte-identical to their archived copies is renamed to `ahelpa-reclaimed-<id>-<time>` and handed to the platform Trash command; if that fails it is renamed back. A directory without archived copies (from before this behavior) is never touched. At most 20 go per pass. `clean` runs the same pass for the projects of the records it removes. The pass also retries collecting the project's finished worktrees.
 
 The retained SQLite record supplies ownership checks and resume settings. Running `clean` removes that record, so subsequent token-gated `logs` and `resume` calls for that session are no longer available; archive and project handoff files remain on disk.
 
@@ -225,7 +234,9 @@ The retained SQLite record supplies ownership checks and resume settings. Runnin
 | `nesting.ts` | Lineage tracking and depth validation |
 | `runtime-layout.ts` | All filesystem path conventions |
 | `tmux.ts` | tmux command wrappers |
-| `archive.ts` | Archive read/write |
+| `archive.ts` | Archive read/write, and the archived copies of a session's task and result |
+| `workspace.ts` | Scratch removal, `--worktree` collection, reclaiming expired result directories |
+| `worktree-lock.ts` | Lock a linked worktree while its helper runs; release only this session's lock |
 | `drivers/sentinels.ts` | Sentinel strings and matching rules |
 | `drivers/types.ts` | AgentDriver interface |
 | `drivers/registry.ts` | Driver lookup by agent type |
