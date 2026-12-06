@@ -145,11 +145,11 @@ export const HELPER_NAMES: readonly HelperName[] = [
     prerequisites: "Install Pi >= 1.4.0 and Node.js; add Tokener as a provider in magpie and connect Pi so provider magpie lists tokener/kimi-k3; keep magpie running.",
     fallback: [],
   },
-  // Tokener's Stealth Amber under a name of its own, so `kimi` never runs another vendor's model.
+  // MiniMax M4 (Tokener's model ID stealth-amber) under a name of its own, so `kimi` never runs another vendor's model.
   {
-    name: "amber", aliases: ["stealth-amber"], harnessId: "pi",
+    name: "minimax", aliases: ["stealth-amber"], harnessId: "pi",
     driver: {
-      ...piDriver, name: "amber", sessionPrefix: "amber",
+      ...piDriver, name: "minimax", sessionPrefix: "minimax",
       modelCatalog: {
         models: [{ name: "magpie/tokener/stealth-amber", efforts: ["low", "high", "max"], defaultEffort: "high" }],
         effortNote: "--model <provider>/<model> overrides the Tokener model; --effort support is model-dependent and verified at startup. Runtime model switching and --safe are not supported.",
@@ -159,7 +159,7 @@ export const HELPER_NAMES: readonly HelperName[] = [
         reviewer: { model: "magpie/tokener/stealth-amber", effort: "high" },
       } },
     },
-    purpose: "Stealth Amber tasks through Tokener.",
+    purpose: "MiniMax M4 tasks through Tokener.",
     harnessName: "Pi Coding Agent", route: "Tokener through the local magpie gateway",
     prerequisites: "Install Pi >= 1.4.0 and Node.js; add Tokener as a provider in magpie and connect Pi so provider magpie lists tokener/stealth-amber; keep magpie running.",
     fallback: [],

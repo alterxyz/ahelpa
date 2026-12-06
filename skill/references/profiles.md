@@ -217,9 +217,9 @@ Uses the Pi harness with `magpie/tokener/kimi-k3` / `high` for both `worker` and
 **Runtime quirks**
 - Same driver as `deepseek-pi` and `glm`: no `--safe`, no runtime model switch; magpie must be running.
 
-## amber
+## minimax
 
-Uses the Pi harness with `magpie/tokener/stealth-amber` / `high` for both `worker` and `reviewer` (nickname `stealth-amber`), through Tokener and the local magpie gateway: the same driver and route as `kimi`, with a different model. The first two tasks below ran before the name existed, as `ahelpa launch kimi --model magpie/tokener/stealth-amber`; their session IDs start with `kimi-`. magpie lists it as "Stealth Amber" (reported to be MiniMax-m4; not confirmed by the provider) with reasoning, images and a 1M-token context. Observation status (2026-12-06, Pi 1.7.0): two real tasks and a cut-off documentation sweep on this repository, one run each, all reviewed by the host. First impressions, not rates.
+Uses the Pi harness with `magpie/tokener/stealth-amber` / `high` for both `worker` and `reviewer` (nickname `stealth-amber`), through Tokener and the local magpie gateway: the same driver and route as `kimi`, with a different model. The first two tasks below ran before the name existed, as `ahelpa launch kimi --model magpie/tokener/stealth-amber`; their session IDs start with `kimi-`. It is MiniMax M4, which Tokener serves under the model ID `stealth-amber` (magpie shows it as "Stealth Amber"), with reasoning, images and a 1M-token context. Observation status (2026-12-06, Pi 1.7.0): two real tasks and a cut-off documentation sweep on this repository, one run each, all reviewed by the host. First impressions, not rates.
 
 **Best at**
 - Small, well-specified fixes with an acceptance command. Task 1 (a test file left `check.log` files under `/tmp/.ahelpa`; change only that test file): about 3 min, a 10-line diff following the file's existing project-under-scratch pattern, assertions untouched, the mutation shown red and the fix restored from a backup. Accepted as delivered.
@@ -229,7 +229,7 @@ Uses the Pi harness with `magpie/tokener/stealth-amber` / `high` for both `worke
 
 **Watch for**
 - It stops at the edge of `--scope` even where a project rule reaches past it: it named the zh-CN copy of the doc sentence it changed as a suggestion rather than editing it. When a change touches bilingual docs, put both files in the scope.
-- The balance can run out mid-task. A documentation sweep under `amber` (add the new name across 14 English and Chinese files, after the pattern of an earlier commit) stopped after about a minute with HTTP 402 `insufficient_credits`; ahelpa reported `Pi: native turn failed` and no `summary.md` existed. The four files it had already edited were correct. Check the Tokener balance before launching, and expect partial work to be left uncommitted in the tree.
+- The balance can run out mid-task. A documentation sweep under this name (then called `amber`; add the new name across 14 English and Chinese files, after the pattern of an earlier commit) stopped after about a minute with HTTP 402 `insufficient_credits`; ahelpa reported `Pi: native turn failed` and no `summary.md` existed. The four files it had already edited were correct. Check the Tokener balance before launching, and expect partial work to be left uncommitted in the tree.
 - Cost is not visible: Pi shows no dollar figure for this model and magpie's usage log records tokens only. Tokens for the two tasks: about 55k fresh input, 19k output, 1.9M cache reads (cache hit rate 83–99%). Check the Tokener balance before bulk work.
 - Two tasks are not a track record. Not yet tried: open problems, reviews that decide shipping, long multi-stage work.
 

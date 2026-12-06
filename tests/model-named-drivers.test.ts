@@ -12,14 +12,14 @@ import { defaultRuntimeLayout } from "../src/runtime-layout";
 import { defaultWakeup } from "../src/wakeup";
 import * as daemon from "../src/daemon";
 
-const names = ["claude", "codex", "gemini", "kimi-code", "mistral", "deepseek", "deepseek-pi", "glm", "kimi", "amber", "devin"];
+const names = ["claude", "codex", "gemini", "kimi-code", "mistral", "deepseek", "deepseek-pi", "glm", "kimi", "minimax", "devin"];
 const spellings = [
   ["claude", "claude", "claude-code"], ["claude-code", "claude", "claude-code"],
   ["codex", "codex", "codex"], ["gpt", "codex", "codex"],
   ["gemini", "gemini", "agy"], ["agy", "gemini", "agy"], ["antigravity", "gemini", "agy"],
   ["kimi-code", "kimi-code", "kimi"], ["mistral", "mistral", "vibe"], ["vibe", "mistral", "vibe"],
   ["deepseek", "deepseek", "vibe"], ["deepseek-vibe", "deepseek", "vibe"],
-  ["deepseek-pi", "deepseek-pi", "pi"], ["pi", "deepseek-pi", "pi"], ["glm", "glm", "pi"], ["kimi", "kimi", "pi"], ["amber", "amber", "pi"], ["stealth-amber", "amber", "pi"],
+  ["deepseek-pi", "deepseek-pi", "pi"], ["pi", "deepseek-pi", "pi"], ["glm", "glm", "pi"], ["kimi", "kimi", "pi"], ["minimax", "minimax", "pi"], ["stealth-amber", "minimax", "pi"],
   ["devin", "devin", "devin"], ["swe", "devin", "devin"],
 ] as const;
 
@@ -76,7 +76,7 @@ test.each([
   ["pi", "cc-switch-deep-seek/deepseek-flash", "high"],
   ["glm", "magpie/opencode-go/glm-5.3", "high"],
   ["kimi", "magpie/tokener/kimi-k3", "high"],
-  ["amber", "magpie/tokener/stealth-amber", "high"],
+  ["minimax", "magpie/tokener/stealth-amber", "high"],
   ["stealth-amber", "magpie/tokener/stealth-amber", "high"],
 ] as const)("%s uses the agreed profiles", (name, model, effort) => {
   const driver = getDriver(name);
@@ -86,7 +86,7 @@ test.each([
   expect(resolveLaunchProfile(driver, {})).toEqual({ role: "worker", model, effort });
   // Both are read from their TUI screens: Pi's signal ends the transcript above its
   // editor; Vibe's latest turn shows DONE above the composer.
-  const output = ["deepseek-pi", "pi", "glm", "kimi", "amber", "stealth-amber"].includes(name)
+  const output = ["deepseek-pi", "pi", "glm", "kimi", "minimax", "stealth-amber"].includes(name)
     ? ` [AHELPA:DONE]\n\n${"─".repeat(80)}\n\n${"─".repeat(80)}\n~/project\n0.0%/1.0M`
     : "> task\n───\n  [AHELPA:DONE]\n─── Mistral Large 4[high] · ahelpa helper ─\n>\n";
   expect(driver.detectStatus(output)).toBe("idle");
@@ -105,7 +105,7 @@ test("public catalogs separate models while accepting other Vibe aliases", () =>
   expect(getDriver("kimi").modelCatalog.models).toEqual([
     { name: "magpie/tokener/kimi-k3", efforts: ["low", "high", "max"], defaultEffort: "high" },
   ]);
-  expect(getDriver("amber").modelCatalog.models).toEqual([
+  expect(getDriver("minimax").modelCatalog.models).toEqual([
     { name: "magpie/tokener/stealth-amber", efforts: ["low", "high", "max"], defaultEffort: "high" },
   ]);
   for (const model of ["glm-5-3", "zai-glm-5-3-flash", "deepseek-v4-1-flash-1017"]) {
@@ -148,7 +148,7 @@ describe("name and harness persistence", () => {
     }
     if (name === "glm") expect(row.model).toBe("magpie/opencode-go/glm-5.3");
     if (name === "kimi") expect(row).toMatchObject({ model: "magpie/tokener/kimi-k3", effort: "high" });
-    if (name === "amber") expect(row).toMatchObject({ model: "magpie/tokener/stealth-amber", effort: "high" });
+    if (name === "minimax") expect(row).toMatchObject({ model: "magpie/tokener/stealth-amber", effort: "high" });
     if (name === "deepseek") expect(row.model).toBe("deepseek-v4-1-flash-1017");
     if (name === "mistral") expect(row.model).toBe("mistral-large-4-0-3");
     if (name === "devin") expect(row).toMatchObject({ model: "swe-2-flash", effort: "medium" });
@@ -157,7 +157,7 @@ describe("name and harness persistence", () => {
   test.each([
     ["claude", "claude-code"], ["codex", "codex"], ["gemini", "agy"], ["agy", "agy"],
     ["kimi", "kimi"], ["kimi-code", "kimi"], ["mistral", "vibe"], ["deepseek", "vibe"], ["vibe", "vibe"],
-    ["deepseek-pi", "pi"], ["pi", "pi"], ["glm", "pi"], ["kimi", "pi"], ["amber", "pi"], ["devin", "devin"],
+    ["deepseek-pi", "pi"], ["pi", "pi"], ["glm", "pi"], ["kimi", "pi"], ["minimax", "pi"], ["devin", "devin"],
   ])("resume keeps the %s prefix and recorded settings via harness %s", async (prefix, harness) => {
     const oldId = `${prefix}-0123456789ab`;
     const model = harness === "pi" ? "previous-provider/previous-model" : "previous-model";
