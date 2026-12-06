@@ -8,7 +8,7 @@ import { Tmux } from "./tmux";
 import { Archive } from "./archive";
 import { Wakeup, defaultWakeup } from "./wakeup";
 import { settle } from "./settle";
-import { endSession } from "./workspace";
+import { endSession, reclaimInBackground, reclaimsDone } from "./workspace";
 import { getHarnessDriver, REMOVED_DSH_MESSAGE } from "./drivers/registry";
 import { SESSION_STATUS, outcomeFromCapture } from "./session-lifecycle";
 import { defaultRuntimeLayout } from "./runtime-layout";
@@ -145,7 +145,7 @@ async function finishMissingSession(db: StateDB, archive: Archive, session: Sess
     // helper has now left: its scratch, lock and finished worktree go.
     if (db.compareAndSetStatus(session.id, SESSION_STATUS.Draining, SESSION_STATUS.Idle)) {
       try { archive.saveHandoff(session.id, planSessionHandoff(session).sessionDeliveryDir); } catch {}
-      await endSession(session);
+      await endSession(db, session);
     }
   }
   drainingAt.delete(session.id);
@@ -489,6 +489,8 @@ export async function waitForWake(wakePath: string | undefined, ms: number): Pro
 }
 
 export async function daemonLoop(db: StateDB): Promise<void> {
+  // Reclaiming expired result directories runs here, in the background.
+  reclaimInBackground();
   let wakePath: string | undefined = defaultRuntimeLayout.daemonWakePath();
   try { await FIFO.create(wakePath); } catch { wakePath = undefined; }
   let nextPoll = 0;
@@ -520,6 +522,8 @@ export async function daemonLoop(db: StateDB): Promise<void> {
       await Bun.sleep(POLL_MS);
     }
   }
+  // A pass cut off by the exit could leave a directory renamed but not moved.
+  await reclaimsDone();
 }
 
 export function isDaemonRunning(): boolean {

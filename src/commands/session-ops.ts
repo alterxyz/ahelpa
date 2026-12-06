@@ -22,7 +22,7 @@ import { readTaskFile } from "../task-input";
 import { normalizeTurnInput } from "../turn-hooks";
 import { deliverTurn } from "../turn-delivery";
 import { settle } from "../settle";
-import { endSession, reclaimResults, resultRoot } from "../workspace";
+import { endSession, reclaimResults, releaseLock, removeScratch, resultRoot } from "../workspace";
 import { ownsInterventionLease, releaseInterventionLease, takeInterventionLease, type InterventionLease } from "../intervention-lease";
 import { resolveParentId } from "../caller-identity";
 
@@ -319,7 +319,7 @@ async function stopSession(db: StateDB, session: SessionRecord, descendant = fal
     if (committed) {
       defaultWakeup.cleanup(session.id);
       try { archive?.saveHandoff(session.id, planSessionHandoff(session).sessionDeliveryDir); } catch {}
-      await endSession(session);
+      await endSession(db, session);
     }
     if (committed || finished) return true;
   }
@@ -438,6 +438,7 @@ export async function clean(db: StateDB, layout: RuntimeLayout = defaultRuntimeL
   }
   // Projects to reclaim expired result directories in, before their rows go.
   const roots = new Set(cleanable.map((session) => resultRoot(session)));
+  const removedSessions: SessionRecord[] = [];
   let removed = 0;
   db.immediateTransaction(() => {
     // Launch/settle may have changed records while liveness checks awaited.
@@ -452,10 +453,18 @@ export async function clean(db: StateDB, layout: RuntimeLayout = defaultRuntimeL
       if (retained.has(id)) continue;
       wakeup.cleanup(id);
       try { unlinkSync(layout.taskFilePath(id)); } catch {}
+      const row = db.getSession(id);
+      if (row) removedSessions.push(row);
       db.deleteSession(id);
       removed++;
     }
   });
+  // Removed records take nothing with them: a lock or scratch an error
+  // session kept (it might have continued) is released now.
+  for (const session of removedSessions) {
+    try { await releaseLock(db, session); } catch {}
+    try { await removeScratch(session.id); } catch {}
+  }
   for (const root of roots) await reclaimResults(db, root);
   return { removed, orphanFiles: await sweepOrphanFiles(db, layout) };
 }

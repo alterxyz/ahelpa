@@ -150,10 +150,11 @@ describe("--worktree keeps its results in the source repository", () => {
     expect(readFileSync(join(link, "summary.md"), "utf8")).toBe("done\n");
 
     await finish(id, worktree);
-    // Finished, clean, and nothing on its branch that main lacks: ahelpa
-    // removed the worktree itself (git worktree remove, no --force) and kept the branch.
+    // Without --force: the worktree holds only ignored files and the link.
+    const removed = await $`git -C ${main} worktree remove ${worktree}`.quiet().nothrow();
+    expect(removed.stderr.toString()).toBe("");
+    expect(removed.exitCode).toBe(0);
     expect(existsSync(worktree)).toBe(false);
-    expect((await git(main, "branch", "--list", `ahelpa/${id}`)).trim()).not.toBe("");
     expect(readFileSync(join(dir, "summary.md"), "utf8")).toBe("done\n");
     expect(readFileSync(join(dir, "artifacts", "out.txt"), "utf8")).toBe("evidence");
 

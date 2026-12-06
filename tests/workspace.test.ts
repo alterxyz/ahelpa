@@ -11,9 +11,9 @@ import { defaultWakeup } from "../src/wakeup";
 import { defaultRuntimeLayout } from "../src/runtime-layout";
 import { planFileHandoff } from "../src/file-handoff";
 import { createWorktree, worktreePathFor } from "../src/commands/launch";
-import { collectWorktree, reclaimResults, RESULT_TTL_MS } from "../src/workspace";
+import { collectWorktree, reclaimResults, releaseLock, RESULT_TTL_MS } from "../src/workspace";
 import { currentLock, linkedWorktreeOf, lockReason, lockWorktree, releaseWorktreeLock, unlockWorktree } from "../src/worktree-lock";
-import { kill } from "../src/commands/session-ops";
+import { clean, kill } from "../src/commands/session-ops";
 
 let bin: string;
 let scratch: string;
@@ -141,14 +141,48 @@ describe("reclaiming result directories", () => {
     expect((await $`git -C ${project} status --porcelain`.text()).trim()).toBe("");
   });
 
-  test("a failed Trash command puts the directory back", async () => {
+  test("a failed Trash command puts the directory back and ends the pass", async () => {
     const failing = join(scratch, "failing");
-    writeFileSync(failing, "#!/bin/sh\nexit 3\n");
+    writeFileSync(failing, `#!/bin/sh\necho x >> ${JSON.stringify(join(scratch, "calls"))}\nexit 3\n`);
     chmodSync(failing, 0o755);
     process.env.AHELPA_TRASH_COMMAND = failing;
     const dir = await finished("codex-000000000001", "idle", 2);
+    await finished("codex-000000000002", "idle", 2);
     expect(await reclaimResults(db, project)).toEqual([]);
     expect(readFileSync(join(dir, "summary.md"), "utf8")).toBe("the summary");
+    expect(readFileSync(join(scratch, "calls"), "utf8")).toBe("x\n");
+  });
+
+  test("a git that fails for another reason than 'not a repository' counts as tracked", async () => {
+    await repo();
+    const dir = await finished("codex-000000000001", "idle", 2);
+    // A repository format this git does not understand.
+    await $`git -C ${project} config core.repositoryformatversion 1`.quiet();
+    await $`git -C ${project} config extensions.notknownbyanygit true`.quiet();
+    expect(await reclaimResults(db, project)).toEqual([]);
+    expect(existsSync(dir)).toBe(true);
+  });
+
+  test("a directory a running session still reads (--after, resume) stays", async () => {
+    const dir = await finished("codex-000000000001", "idle", 2);
+    db.createSession({ id: "codex-000000000002", parentId: "host", agentType: "codex", task: "review", ownerToken: "tok", projectPath: project, afterId: "codex-000000000001" });
+    expect(await reclaimResults(db, project)).toEqual([]);
+    expect(existsSync(dir)).toBe(true);
+    db.updateStatus("codex-000000000002", "idle");
+    expect(await reclaimResults(db, project)).toEqual(["codex-000000000001"]);
+  });
+
+  test("the database row and the archive each keep an unfinished session on their own", async () => {
+    // The archive says it ended, but the row says it runs again (rearmed by send).
+    const rearmed = await finished("codex-000000000001", "idle", 2);
+    db.updateStatus("codex-000000000001", "running");
+    // No row left (cleaned), and the archive's last word is not an end.
+    const flagged = await finished("codex-000000000002", "idle", 2);
+    db.deleteSession("codex-000000000002");
+    writeFileSync(join(defaultRuntimeLayout.archiveDir(), "codex-000000000002", "message.json"),
+      JSON.stringify({ status: "needs_attention", archivedAt: new Date(Date.now() - 2 * DAY).toISOString() }));
+    expect(await reclaimResults(db, project)).toEqual([]);
+    for (const dir of [rearmed, flagged]) expect(existsSync(dir)).toBe(true);
   });
 });
 
@@ -160,13 +194,47 @@ async function repo(): Promise<void> {
 }
 
 describe("collecting a --worktree", () => {
-  test("removed when clean and nothing on its branch is missing elsewhere; the branch stays", async () => {
+  test("moved whole to the Trash, ignored files included, when clean and nothing on its branch is missing elsewhere", async () => {
     await repo();
     const path = worktreePathFor(project, "codex-000000000001");
     await createWorktree(project, path, "codex-000000000001");
-    expect(await collectWorktree({ id: "codex-000000000001", projectPath: path, deliveryRoot: project })).toBe(true);
+    // Ignored by the project: git worktree remove would delete these for good.
+    writeFileSync(join(path, ".gitignore"), "out/\n.env\n");
+    await $`git -C ${path} add .gitignore`.quiet();
+    await $`git -C ${path} -c user.email=t@t -c user.name=t commit -q -m ignore`.quiet();
+    await $`git -C ${project} merge -q --ff-only ahelpa/codex-000000000001`.quiet();
+    mkdirSync(join(path, "out"));
+    writeFileSync(join(path, "out", "report.html"), "results");
+    writeFileSync(join(path, ".env"), "LOCAL=1");
+    expect(await collectWorktree(db, { id: "codex-000000000001", projectPath: path, deliveryRoot: project })).toBe(true);
     expect(existsSync(path)).toBe(false);
+    const [moved] = readdirSync(trash);
+    expect(moved).toMatch(/^ahelpa-worktree-codex-000000000001-\d{8}T\d{6}Z$/);
+    expect(readFileSync(join(trash, moved, "out", "report.html"), "utf8")).toBe("results");
+    expect(readFileSync(join(trash, moved, ".env"), "utf8")).toBe("LOCAL=1");
+    // git forgot only this worktree; the branch stays.
+    expect(await $`git -C ${project} worktree list`.text()).not.toContain("codex-000000000001");
     expect((await $`git -C ${project} branch --list ahelpa/codex-000000000001`.text()).trim()).not.toBe("");
+  });
+
+  test("kept while another session works in it (a resumed helper), which then gets the lock", async () => {
+    await repo();
+    const path = worktreePathFor(project, "codex-000000000001");
+    await createWorktree(project, path, "codex-000000000001");
+    db.createSession({ id: "codex-000000000001", parentId: "host", agentType: "codex", task: "t", ownerToken: "tok", projectPath: path, deliveryRoot: project });
+    db.updateStatus("codex-000000000001", "idle");
+    // The resumed helper: a new id, the same worktree, still draining with its terminal alive.
+    db.createSession({ id: "codex-000000000002", parentId: "host", agentType: "codex", task: "t", ownerToken: "tok", projectPath: path, deliveryRoot: project, resumedFrom: "codex-000000000001" });
+    db.updateStatus("codex-000000000002", "draining");
+    live.add("codex-000000000002");
+    await lockWorktree(path, "codex-000000000001");
+    await releaseLock(db, { id: "codex-000000000001", projectPath: path, deliveryRoot: project });
+    expect(currentLock(linkedWorktreeOf(path)!)).toBe(lockReason("codex-000000000002"));
+    await releaseWorktreeLock(path, "codex-000000000002");
+    expect(await collectWorktree(db, { id: "codex-000000000001", projectPath: path, deliveryRoot: project })).toBe(false);
+    expect(existsSync(path)).toBe(true);
+    expect(await reclaimResults(db, project)).toEqual([]);
+    expect(existsSync(path)).toBe(true);
   });
 
   test("kept when dirty, holding a commit found nowhere else, locked, or made by the host", async () => {
@@ -185,12 +253,12 @@ describe("collecting a --worktree", () => {
     const hostMade = join(scratch, "host-wt");
     await $`git -C ${project} worktree add -q -b host-wt ${hostMade}`.quiet();
     for (const [id, path] of [["codex-000000000001", dirty], ["codex-000000000002", unpushed], ["codex-000000000003", locked], ["codex-000000000004", hostMade]]) {
-      expect({ id, removed: await collectWorktree({ id, projectPath: path, deliveryRoot: project }) }).toEqual({ id, removed: false });
+      expect({ id, removed: await collectWorktree(db, { id, projectPath: path, deliveryRoot: project }) }).toEqual({ id, removed: false });
       expect(existsSync(path)).toBe(true);
     }
     // Merged into main, the unpushed one is removable.
     await $`git -C ${project} merge -q --ff-only ahelpa/codex-000000000002`.quiet();
-    expect(await collectWorktree({ id: "codex-000000000002", projectPath: unpushed, deliveryRoot: project })).toBe(true);
+    expect(await collectWorktree(db, { id: "codex-000000000002", projectPath: unpushed, deliveryRoot: project })).toBe(true);
   });
 });
 
@@ -226,6 +294,32 @@ describe("the worktree lock", () => {
     spyOn(Tmux, "kill").mockResolvedValue(undefined);
     await kill(db, "codex-000000000002", "tok");
     expect(currentLock(linkedWorktreeOf(worktree)!)).toBeNull();
+  });
+
+  test("settling as dead ends the session at once: scratch removed, lock released", async () => {
+    await repo();
+    const worktree = join(scratch, "wt");
+    await $`git -C ${project} worktree add -q -b wt ${worktree}`.quiet();
+    await finished("codex-000000000001", "running", 0, worktree);
+    await lockWorktree(worktree, "codex-000000000001");
+    const scratchDir = defaultRuntimeLayout.scratchDir("codex-000000000001");
+    mkdirSync(join(scratchDir, "cache"), { recursive: true });
+    writeFileSync(join(scratchDir, "cache", "x"), "x");
+    await settle(db, new Archive(join(scratch, "archive")), defaultWakeup, "codex-000000000001", "dead", { status: "dead" });
+    expect(existsSync(scratchDir)).toBe(false);
+    expect(currentLock(linkedWorktreeOf(worktree)!)).toBeNull();
+  });
+
+  test("clean releases the lock and scratch an error session kept", async () => {
+    await repo();
+    const worktree = join(scratch, "wt");
+    await $`git -C ${project} worktree add -q -b wt ${worktree}`.quiet();
+    await finished("codex-000000000001", "error", 0, worktree);
+    await lockWorktree(worktree, "codex-000000000001");
+    mkdirSync(defaultRuntimeLayout.scratchDir("codex-000000000001"), { recursive: true });
+    expect((await clean(db)).removed).toBe(1);
+    expect(currentLock(linkedWorktreeOf(worktree)!)).toBeNull();
+    expect(existsSync(defaultRuntimeLayout.scratchDir("codex-000000000001"))).toBe(false);
   });
 
   test("a lock someone else holds survives settlement", async () => {

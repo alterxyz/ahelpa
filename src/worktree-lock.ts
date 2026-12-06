@@ -57,7 +57,10 @@ export const LOCK_GIT_TIMEOUT_MS = 5_000;
 // launch, a settlement or a kill. A timeout is a failure with a reason.
 async function git(root: string, args: string[], timeoutMs = LOCK_GIT_TIMEOUT_MS): Promise<{ ok: boolean; detail: string }> {
   try {
-    const proc = Bun.spawn(["git", "-C", root, ...args], { stdout: "ignore", stderr: "pipe", stdin: "ignore", env: { ...process.env } });
+    // Without the caller's GIT_* variables: a daemon started from a git hook would inherit GIT_DIR.
+    const env: Record<string, string | undefined> = { ...process.env };
+    for (const key of Object.keys(env)) if (key.startsWith("GIT_")) delete env[key];
+    const proc = Bun.spawn(["git", "-C", root, ...args], { stdout: "ignore", stderr: "pipe", stdin: "ignore", env });
     let timedOut = false;
     const timer = setTimeout(() => { timedOut = true; try { proc.kill("SIGKILL"); } catch {} }, timeoutMs);
     try {
