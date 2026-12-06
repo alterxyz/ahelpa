@@ -8,6 +8,7 @@ import { Tmux } from "./tmux";
 import { Archive } from "./archive";
 import { Wakeup, defaultWakeup } from "./wakeup";
 import { settle } from "./settle";
+import { endSession } from "./workspace";
 import { getHarnessDriver, REMOVED_DSH_MESSAGE } from "./drivers/registry";
 import { SESSION_STATUS, outcomeFromCapture } from "./session-lifecycle";
 import { defaultRuntimeLayout } from "./runtime-layout";
@@ -140,8 +141,12 @@ async function finishMissingSession(db: StateDB, archive: Archive, session: Sess
     // A stale liveness result must also leave the new turn's runtime files intact.
     if (!settled) return;
   } else if (session.status === SESSION_STATUS.Draining) {
-    // Draining is cleanup after successful settlement, not a new result.
-    db.compareAndSetStatus(session.id, SESSION_STATUS.Draining, SESSION_STATUS.Idle);
+    // Draining is cleanup after successful settlement, not a new result. The
+    // helper has now left: its scratch, lock and finished worktree go.
+    if (db.compareAndSetStatus(session.id, SESSION_STATUS.Draining, SESSION_STATUS.Idle)) {
+      try { archive.saveHandoff(session.id, planSessionHandoff(session).sessionDeliveryDir); } catch {}
+      await endSession(session);
+    }
   }
   drainingAt.delete(session.id);
   idleCount.delete(session.id);

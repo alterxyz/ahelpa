@@ -22,6 +22,7 @@ import { readTaskFile } from "../task-input";
 import { normalizeTurnInput } from "../turn-hooks";
 import { deliverTurn } from "../turn-delivery";
 import { settle } from "../settle";
+import { endSession, reclaimResults, resultRoot } from "../workspace";
 import { ownsInterventionLease, releaseInterventionLease, takeInterventionLease, type InterventionLease } from "../intervention-lease";
 import { resolveParentId } from "../caller-identity";
 
@@ -315,7 +316,11 @@ async function stopSession(db: StateDB, session: SessionRecord, descendant = fal
       // termination only if this attempt's row has not changed meanwhile.
       committed = db.compareAndSetStatus(session.id, expected.status, SESSION_STATUS.Dead, expected.version);
     }
-    if (committed) defaultWakeup.cleanup(session.id);
+    if (committed) {
+      defaultWakeup.cleanup(session.id);
+      try { archive?.saveHandoff(session.id, planSessionHandoff(session).sessionDeliveryDir); } catch {}
+      await endSession(session);
+    }
     if (committed || finished) return true;
   }
   throw new Error(`Session ${session.id} changed repeatedly after termination; kill status was not committed`);
@@ -431,6 +436,8 @@ export async function clean(db: StateDB, layout: RuntimeLayout = defaultRuntimeL
   for (const session of cleanable) {
     if (!await Tmux.hasSession(session.id)) absent.add(session.id);
   }
+  // Projects to reclaim expired result directories in, before their rows go.
+  const roots = new Set(cleanable.map((session) => resultRoot(session)));
   let removed = 0;
   db.immediateTransaction(() => {
     // Launch/settle may have changed records while liveness checks awaited.
@@ -449,6 +456,7 @@ export async function clean(db: StateDB, layout: RuntimeLayout = defaultRuntimeL
       removed++;
     }
   });
+  for (const root of roots) await reclaimResults(db, root);
   return { removed, orphanFiles: await sweepOrphanFiles(db, layout) };
 }
 
