@@ -13,11 +13,13 @@ ahelpa launch gemini --role reviewer --effort high --file ./review.md
 
 `worker` (default) and `reviewer` both launch `--model gemini-4-neon --effort medium`, which agy resolves to `gemini-4-neon-medium` (Gemini 4 Neon · medium). The default was `gemini-4-argon` / `medium` until 2026-11-19. `advisor` is unsupported.
 
-agy model IDs carry their effort: `agy models` lists `gemini-4-argon-low|medium|high`, `gemini-4-neon-*` and `gemini-4-hydrogen-*` (`low|medium|high|xhigh`), `gemini-3.8-flash-*`, `claude-opus-5-5-*`, `claude-sonnet-5-5-*`, `gpt-oss-120b-medium`, and two planners without an effort suffix, `gemini-pro-orchestrator-neon` and `gemini-pro-orchestrator-g1-pro` (Orchestrator (Argon)) (the list depends on the account; Neon and Hydrogen seen on agy 1.5.12, 2026-11-19). agy composes a family with `--effort` (`--model gemini-4-neon --effort high` is `gemini-4-neon-high`) and refuses a suffixed ID with a different effort. ahelpa passes both flags through and refuses that contradiction before launch, so:
+Gemini 4 Carbon is the alternative, never the default: pass `--model gemini-4-carbon` (effort `low|medium|high`, `medium` if omitted). ahelpa always passes `--model`, so agy's own default model (set in agy's settings) does not apply to helpers.
+
+agy model IDs carry their effort. On agy 1.5.13 (2026-12-07) `agy models` lists `gemini-4-neon-*` and `gemini-4-hydrogen-*` (`low|medium|high|xhigh`), `gemini-4-carbon-*` (`low|medium|high`), `claude-opus-5-5-*` and `claude-sonnet-5-5-*` (`low|medium|high`), and three planners without an effort suffix: `gemini-pro-orchestrator-neon`, `gemini-pro-orchestrator` (Orchestrator (Carbon)) and `gemini-pro-orchestrator-argon`. The list depends on the account and changes over time: `gemini-4-argon-*`, `gemini-3.8-flash-*`, `gpt-oss-120b-medium` and `gemini-pro-orchestrator-g1-pro`, listed on 1.5.12 (2026-11-19), were gone by then. agy composes a family with `--effort` (`--model gemini-4-neon --effort high` is `gemini-4-neon-high`) and refuses a suffixed ID with a different effort. ahelpa passes both flags through and refuses that contradiction before launch, so:
 
 - `--effort high` alone switches the default to `gemini-4-neon-high`.
-- A suffixed `--model`, such as `gemini-3.8-flash-low`, needs `--effort low`, or use `--model gemini-3.8-flash --effort low`.
-- Gemini 4 Neon and Hydrogen offer `low|medium|high|xhigh`; Gemini 4 Argon offers `low|medium|high`. agy rejects an effort a model does not offer.
+- A suffixed `--model`, such as `gemini-4-carbon-low`, needs `--effort low`, or use `--model gemini-4-carbon --effort low`.
+- Gemini 4 Neon and Hydrogen offer `low|medium|high|xhigh`; Gemini 4 Carbon offers `low|medium|high`. agy rejects an effort a model does not offer.
 
 Runtime `ahelpa model` switching, including `--persist`, is unsupported; relaunch with the options you want.
 

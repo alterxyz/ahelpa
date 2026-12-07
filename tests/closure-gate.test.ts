@@ -299,7 +299,7 @@ describe.concurrent("closure gate", () => {
     expect(result.stderr).toContain(message);
   }, 20000);
 
-  test.each(["success", "late-native-id"])("gemini gate checks the Argon default, native resume, context continuity and mid-turn reclamation (%s)", async scenario => {
+  test.each(["success", "late-native-id"])("gemini gate checks the Neon default, native resume, context continuity and mid-turn reclamation (%s)", async scenario => {
     const result = await runFixture(scenario, "gemini");
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("pass > gemini resume readiness, new turn, and context continuity");
