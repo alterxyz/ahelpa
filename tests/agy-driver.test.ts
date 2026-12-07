@@ -37,16 +37,18 @@ const answered = (task = "a", signal = "[AHELPA:DONE]") => `${turn(task)}\n● E
 const done = (task = "a") => banner + answered(task) + composer();
 const exitScreen = `${done()}\n\nResume with -c (or command below):\nagy --conversation=${id}\n\nbash-3.2$`;
 
-test("agy is registered with the Gemini 4 Neon medium default", () => {
+test("agy is registered with the Gemini 4 Neon medium default and Carbon as the alternative", () => {
   expect(getDriver("agy")).toBe(getDriver("gemini"));
   expect(resolveLaunchProfile(driver, {})).toEqual({ role: "worker", model: "gemini-4-neon", effort: "medium" });
+  expect(driver.modelCatalog.models.map(model => model.name).slice(0, 2)).toEqual(["gemini-4-neon", "gemini-4-carbon"]);
+  expect(resolveLaunchProfile(driver, { model: "gemini-4-carbon" })).toEqual({ role: "worker", model: "gemini-4-carbon", effort: "medium" });
   expect(resolveLaunchProfile(driver, { role: "reviewer", effort: "high" })).toEqual({ role: "reviewer", model: "gemini-4-neon", effort: "high" });
   expect(() => resolveLaunchProfile(driver, { role: "advisor" })).toThrow('does not support role "advisor"');
 });
 
 test("agy runs its own TUI with updates off, permissions skipped and session-only trust", () => {
-  const command = driver.buildLaunchCommand({ cwd: "/tmp/project's files", deliveryDir: "/tmp/results", model: "gemini-4-argon", effort: "high" });
-  expect(command).toBe(`cd '/tmp/project'\\''s files' && AGY_CLI_DISABLE_AUTO_UPDATE=true agy --dangerously-skip-permissions --settings '{"trustedWorkspaces":["/tmp/project'\\''s files"]}' --model 'gemini-4-argon' --effort 'high'`);
+  const command = driver.buildLaunchCommand({ cwd: "/tmp/project's files", deliveryDir: "/tmp/results", model: "gemini-4-carbon", effort: "high" });
+  expect(command).toBe(`cd '/tmp/project'\\''s files' && AGY_CLI_DISABLE_AUTO_UPDATE=true agy --dangerously-skip-permissions --settings '{"trustedWorkspaces":["/tmp/project'\\''s files"]}' --model 'gemini-4-carbon' --effort 'high'`);
   const resume = driver.buildResumeCommand!({ cwd: "/tmp/project", resumeId: id });
   expect(resume).toEndWith(`--conversation '${id}'`);
   // agy compares the literal working directory, so a linked path also trusts its real path.
@@ -63,10 +65,10 @@ test("agy validates model and effort before launch", () => {
   expect(() => launch({ model: "gemini 4" })).toThrow("agy models");
   expect(() => launch({ effort: "minimal" })).toThrow("low, medium, high, xhigh, max");
   // A suffixed ID carries its effort; agy itself refuses a contradiction.
-  expect(() => launch({ model: "gemini-4-argon-high", effort: "medium" }))
-    .toThrow("pass --effort high, or --model gemini-4-argon --effort medium");
-  expect(launch({ model: "gemini-4-argon-high", effort: "high" })).toContain("--model 'gemini-4-argon-high' --effort 'high'");
-  expect(launch({ model: "gemini-3.8-flash-low" })).toContain("--model 'gemini-3.8-flash-low'");
+  expect(() => launch({ model: "gemini-4-carbon-high", effort: "medium" }))
+    .toThrow("pass --effort high, or --model gemini-4-carbon --effort medium");
+  expect(launch({ model: "gemini-4-carbon-high", effort: "high" })).toContain("--model 'gemini-4-carbon-high' --effort 'high'");
+  expect(launch({ model: "gemini-4-carbon-low" })).toContain("--model 'gemini-4-carbon-low'");
 });
 
 test("agy settles only on a signal in the current turn with nothing working after it", () => {
