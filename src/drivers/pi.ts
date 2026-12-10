@@ -54,7 +54,7 @@ function turnFailure(transcript: string[]): string | undefined {
   const code = first.match(/^ Error: (\d{3}): /)?.[1];
   if (!code) return undefined;
   const kind = ["503", "529"].includes(code) ? "provider overloaded" : code === "429" ? "rate limited"
-    : ["401", "403"].includes(code) ? "authentication failed" : undefined;
+    : ["401", "403"].includes(code) ? "authentication failed" : code === "402" ? "out of credits" : undefined;
   return kind ? `Pi: ${kind} (${code})` : "Pi: native turn failed";
 }
 

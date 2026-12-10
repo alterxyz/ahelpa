@@ -73,7 +73,8 @@ test("Pi reports a failed turn's status code as the reason, never the provider's
   const failed = (code: string, body = '{"message":"Service is too busy. We advise users to temporarily switch (request_id:\n <redacted>)","type":"service_unavailable_error"}') =>
     screen(`${task}\n\n\n Error: ${code}: ${body}\n If this looks like a pi bug, /bug sends a report to the developers.`);
   for (const [code, reason] of [["503", "provider overloaded (503)"], ["529", "provider overloaded (529)"], ["429", "rate limited (429)"],
-    ["401", "authentication failed (401)"], ["403", "authentication failed (403)"], ["500", "native turn failed"]]) {
+    ["401", "authentication failed (401)"], ["403", "authentication failed (403)"], ["402", "out of credits (402)"],
+    ["500", "native turn failed"]]) {
     expect(driver.detectOutcome(failed(code))).toEqual({ status: "needs_attention", needHelpTags: null, reason: `Pi: ${reason}` });
   }
   expect(JSON.stringify(driver.detectOutcome(failed("503")))).not.toContain("busy");
