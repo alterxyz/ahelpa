@@ -516,6 +516,7 @@ tmux capture-pane -t "$session_id" -p  # 不 attach，直接 dump pane 内容
 
 - **Claude Code 尚未信任项目目录。** 在项目目录手动运行一次 `claude`，选择 **Yes, I trust this folder** 后重新 launch；ahelpa 不会自动接受 Claude 的工作目录信任对话框。
 - **Claude pane 裁剪了信任对话框标签。** 不支持窄到将标签裁剪而非换行的 pane；启动或恢复前请加宽 pane。
+- **`send` 或 `task` 报 "Not sent: … is showing …"。** helper 停在一个信任界面上（Codex 的 Folder access 或 hooks 审查、Claude 的文件夹信任），在这里打字可能授予信任：一个数字或字母就能信任全部 hooks，CLI 会立即保存。ahelpa 什么都没打。先用 `ahelpa capture` 看屏，再 `tmux attach -t <id>` 自己作答，或者 kill 这个 helper。Codex 0.176 可能在任务提交后立刻弹出 hooks 审查，helper 因此进入 `needs_attention`；ahelpa 从不替你作答。
 - **Codex launch 卡在 "Folder access" 界面后失败。** ahelpa 只应答高亮项为 **Trust and continue** 的首次运行提示。受限目录变体（根目录或项目目录的 `trust_level = "untrusted"` 时出现的 "Open restricted"）和其他任何界面都不会被应答。如果错误信息写着 "Folder access was accepted for <root>"，说明 Codex 已保存该信任，失败发生在那之后。先读保存下来的最后一屏，再修改 `CODEX_HOME/config.toml` 中对应条目，或自己在该目录运行一次 `codex`，然后重新 launch。
 - **Kimi Code 显示 spinner、月相或 `Retrying`。** `thinking…`/`Working…` spinner、循环月相和 provider backoff 倒计时都表示仍在工作，即使 boxed input 仍然可见。继续 `wait`；120 秒 provider 重试不是本地 CLI 或 tmux 故障。
 - **Claude 显示 “automatically deny this request in …” 倒计时。** 该对话框视为仍在工作：Claude 会自行拒绝请求，helper 随后继续。没有该倒计时的权限对话框仍会进入 `needs_attention`。

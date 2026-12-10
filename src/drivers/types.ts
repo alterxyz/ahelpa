@@ -111,6 +111,10 @@ export interface AgentDriver {
   acceptsInput?(captureOutput: string): boolean;
   // Only the monitor may use this with a validated current-turn end event.
   acceptsInputAfterTurn?(captureOutput: string): boolean;
+  // A dialog where typed text or Enter could grant trust (a folder, hooks): names
+  // it, so `send` and `task` refuse to type there. A digit or a letter can pick
+  // "trust all" on such a screen, and the CLI saves the choice at once.
+  trustPrompt?(captureOutput: string): string | undefined;
   // Same condition: is the turn still visibly running? Defaults to detectActivity,
   // which may count history rows as work and then hold the event forever.
   workingAfterTurn?(captureOutput: string): boolean;

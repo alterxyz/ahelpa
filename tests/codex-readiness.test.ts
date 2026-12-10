@@ -196,6 +196,27 @@ describe("codex readiness against live menus and history", () => {
     expect(notes).toEqual({ codexHooksSkipped: true });
   });
 
+  test("the 0.171+ hooks table is escaped, never typed into, and reported", async () => {
+    // Real codex-cli 0.172.0 capture (2026-12-09), path replaced: the selected row starts with "›".
+    const table = readFileSync(new URL("./fixtures/codex/hooks-table-0172.txt", import.meta.url), "utf8").trimEnd();
+    const runtime = replay([table, prompt]);
+    expect(await driver.prepareForTask("replay", runtime)).toEqual({ codexHooksSkipped: true });
+    expect(runtime.keys).toEqual(["Escape"]);
+    expect(runtime.sent).toEqual([]);
+    expect(driver.acceptsInput!(table)).toBe(false);
+    // One event's toggles (Codex 0.176), reached by Enter on a row: also escaped, never typed into.
+    const toggles = "  PostToolUse hooks\n  Turn hooks on or off. Your changes are saved automatically.\n\n› [ ]  1  Checking cached mail...\n\n  Event     PostToolUse\n  Trust     Trusted\n\n  space/enter toggle · esc back";
+    const toggled = replay([toggles, prompt]);
+    expect(await driver.prepareForTask("replay", toggled)).toEqual({ codexHooksSkipped: true });
+    expect(toggled.keys).toEqual(["Escape"]);
+    expect(toggled.sent).toEqual([]);
+    expect(driver.acceptsInput!(toggles)).toBe(false);
+    // Closed, with the composer below it, the table is scrollback.
+    const after = replay([`${table}\n\n${prompt}`]);
+    expect(await driver.prepareForTask("replay", after)).toBeUndefined();
+    expect(after.keys).toEqual([]);
+  });
+
   test("an answered 'Hooks need review' menu above the composer is scrollback, not escaped again", async () => {
     const runtime = replay([`  Hooks need review\n› 1. Review hooks\n  2. Trust all and continue\n\n${prompt}`]);
     const notes = await driver.prepareForTask("replay", runtime);

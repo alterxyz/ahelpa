@@ -50,6 +50,15 @@ async function captureSubmissionContext(sessionId: string): Promise<TaskSubmissi
   }
 }
 
+// Typing into a trust dialog answers it: a "2" or a "t" can trust every hook, and
+// the CLI saves that at once. Refuse before anything is typed.
+function refuseTrustPrompt(session: SessionRecord, context: TaskSubmissionContext): void {
+  const prompt = context.beforeOutput === undefined ? undefined : getHarnessDriver(session.agentType).trustPrompt?.(context.beforeOutput);
+  if (prompt) {
+    throw new Error(`Not sent: ${session.id} is showing ${prompt}, where typed text could grant trust. Nothing was typed. Look with \`ahelpa capture\`, answer it yourself after \`tmux attach -t ${session.id}\`, or kill the helper.`);
+  }
+}
+
 async function resumeMonitoringAfterIntervention(
   db: StateDB,
   session: SessionRecord,
@@ -85,6 +94,7 @@ export const send = withAuth(async ({ db, session }, message: string) => {
       // Even a running row may settle while transport is pending. Keep the
       // pre-send pane so the driver can confirm this delivery before rearming.
       submissionContext = await captureSubmissionContext(session.id);
+      refuseTrustPrompt(session, submissionContext);
     },
     afterSend: async registered => {
       if (canResumeMonitoring(registered) || canResumeMonitoring(session)) {
@@ -113,8 +123,9 @@ export const sendTask = withAuth(async ({ db, session }, filePath: string) => {
   let submissionContext: TaskSubmissionContext = {};
   await deliverTurn(db, session, instruction, () => Tmux.sendKeys(session.id, instruction), {
     prepare: async () => {
-      prepareFileHandoff(fileHandoff, content, { role: session.role, check: session.checkCmd, scope: session.scope, targetFingerprint: session.targetFingerprint, jobId: session.jobId });
       submissionContext = await captureSubmissionContext(session.id);
+      refuseTrustPrompt(session, submissionContext);
+      prepareFileHandoff(fileHandoff, content, { role: session.role, check: session.checkCmd, scope: session.scope, targetFingerprint: session.targetFingerprint, jobId: session.jobId });
     },
     afterSend: async registered => {
       if (canResumeMonitoring(registered) || canResumeMonitoring(session)) {
