@@ -9,9 +9,32 @@ import { detectSentinelOutcome, detectSentinelStatus } from "./sentinels";
 import { findModelChoice, findSelectedChoice, parseModelMenuChoices, waitForOutput } from "./model-menu";
 import { checkClaudeReadiness } from "./claude-readiness";
 
+// Claude Code 2.1.332 scrolls a draft taller than the composer: the composer's top rule reads "─── ↑ 5 more ───" and
+// no "❯" row is left on screen, only the draft's last rows (2026-12-10: 2 of 4 drift-check launches lost their Enter
+// this way). Returns where that rule starts and the draft between it and the bottom rule, gutter removed.
+function claudeScrolledComposer(captureOutput: string): { index: number; draft: string } | undefined {
+  const top = [...captureOutput.matchAll(/^─+[^\S\r\n]*↑[^\S\r\n]*\d+[^\S\r\n]+more\b.*$/gmu)].at(-1);
+  if (top?.index === undefined) return undefined;
+  const rows = captureOutput.slice(top.index).split(/\r?\n/u).slice(1);
+  const bottom = rows.findIndex((row) => /^─{3,}/u.test(row));
+  if (bottom <= 0) return undefined;
+  const draft = rows.slice(0, bottom).map((row) => row.replace(/^ {2}/u, "").split(/[^\S\r\n]{2,}|[│┌└]/u)[0]).join("");
+  return { index: top.index, draft: draft.replace(/\s/gu, "") };
+}
+
 function claudeNeedsSubmitNudge(captureOutput: string): boolean {
   if (claudeNeedsFolderTrust(captureOutput)) return false;
   const composer = userTurnMatches(captureOutput).at(-1);
+  const scrolled = claudeScrolledComposer(captureOutput);
+  if (scrolled && (composer?.index === undefined || composer.index < scrolled.index)) {
+    const current = captureOutput.slice(scrolled.index);
+    // Only our own instruction, by its last sentence, and nothing that looks like a menu or work.
+    return scrolled.draft.endsWith(TASK_INSTRUCTION_SUFFIX.replace(/\s/gu, ""))
+      && !/^[^\S\r\n]*❯/mu.test(current)
+      && !/^[^\S\r\n]*\d+\.(?:[^\S\r\n]|$)/mu.test(current)
+      && !claudeIsWorking(current) && !/\besc to interrupt\b/iu.test(current)
+      && detectSentinelStatus(current) === "running";
+  }
   if (composer?.index === undefined) return false;
   const current = captureOutput.slice(composer.index);
   // A later indented cursor belongs to a menu, not the column-0 composer.
