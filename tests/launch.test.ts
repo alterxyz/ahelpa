@@ -1,3 +1,4 @@
+import { VERSION } from "../src/version";
 import { describe, test, expect, afterEach, beforeEach, spyOn, mock } from "bun:test";
 import { StateDB } from "../src/state";
 import { Tmux } from "../src/tmux";
@@ -622,6 +623,14 @@ describe("launch", () => {
     const screenPath = defaultRuntimeLayout.launchFailurePath(plan.sessionId);
     expect(failure.message).toContain(screenPath);
     expect(readFileSync(screenPath, "utf8")).toContain("Trust this folder?");
+    // Beside it: what the error said, for which harness, on which versions.
+    const recordPath = defaultRuntimeLayout.launchFailureRecordPath(plan.sessionId);
+    const record = JSON.parse(readFileSync(recordPath, "utf8"));
+    expect(record).toMatchObject({ sessionId: plan.sessionId, phase: "launch", harness: plan.driver.name, ahelpaVersion: VERSION });
+    expect(record.error).toContain("did not reach its input prompt");
+    expect(record.error).not.toContain("last screen");
+    expect("cliVersion" in record && !Number.isNaN(Date.parse(record.failedAt))).toBe(true);
+    rmSync(recordPath, { force: true });
 
     expect(killSpy).toHaveBeenCalledTimes(1);
     expect(db.listSessions()).toHaveLength(0);

@@ -98,6 +98,11 @@ export class RuntimeLayout {
     return join(this.ahelpaHomeDir(), "launch-failures", `${sessionId}.txt`);
   }
 
+  // What the failed launch's error said and on which versions, beside its screen.
+  launchFailureRecordPath(sessionId: string): string {
+    return join(this.ahelpaHomeDir(), "launch-failures", `${sessionId}.json`);
+  }
+
   // `git worktree remove` deletes a linked worktree's ignored .ahelpa/ with it,
   // so a session there keeps its results under `deliveryRoot`, the main checkout
   // stored on its row. Without one (every earlier session) they are in the project.
