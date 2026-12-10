@@ -234,7 +234,7 @@ Driver 位于 `src/drivers/`。driver 要实现 `src/drivers/types.ts` 中的 `A
 
 在 `src/drivers/registry.ts` 中注册 driver。还有好几处会枚举 driver；`grep -rn "\bpi\b" src scripts skill docs` 是找到它们的快捷办法。至少包括：`src/disk-usage.ts`（session ID 前缀的匹配模式和会话专属文件名）、`scripts/closure-gate.sh` 里的 closure gate 场景及其 `AHELPA_GATE_<NAME>` 开关、`skill/SKILL.md` 的前置条件、配置说明页 `skill/references/<name>.md` 与 `skill/references/profiles.md`，以及 README 的支持 helper 表。还要加 `tests/<name>-driver.test.ts`，用合成的 pane 抓屏做测试。
 
-Codex 终止回合的模型错误由 `detectOutcome` 检测，可返回 `needs_attention` 和可选的 `reason`（`model_capacity` 或 `usage_limit`）。只有错误后的工作证据才抑制该结果，并且错误后必须出现空闲输入框。准确短语必须紧随第零列的 `■`（仅 Codex 0.154 容量短语也支持 `⚠`）；`Tmux.capture` 保留行首空白。监控器需在同一 session version 下连续两次确认 driver 的相同 attention 原因，其他结果或 version 变化会重新计数。保留暗号优先级与不支持模型的原有错误行为。结算时将原因保存到已有归档，`check`、`status` 和 `wait` 仅展示当前已结算回合的原因。仅 `needs_attention` 且原因为 `model_capacity` 或 `usage_limit` 时，`wait` 才返回退出码 1；旧 attention 原因及没有原因的结果仍返回 0。合成终端及结果传递回归测试位于 `tests/codex-capacity.test.ts`。
+Codex 终止回合的模型错误由 `detectOutcome` 检测，可返回 `needs_attention` 和可选的 `reason`（`model_capacity`、`usage_limit` 或 `content_refused`）。只有错误后的工作证据才抑制该结果，并且错误后必须出现空闲输入框。准确短语必须紧随第零列的 `■`（仅 Codex 0.154 容量短语也支持 `⚠`，`ⓘ` 只认 `This content can’t be shown`，其他提示格既不结束回合，也不遮住更早的错误）；`Tmux.capture` 保留行首空白。监控器需在同一 session version 下连续两次确认 driver 的相同 attention 原因，其他结果或 version 变化会重新计数。保留暗号优先级与不支持模型的原有错误行为。结算时将原因保存到已有归档，`check`、`status` 和 `wait` 仅展示当前已结算回合的原因。仅 `needs_attention` 且原因为 `model_capacity`、`usage_limit` 或 `content_refused` 时，`wait` 才返回退出码 1；旧 attention 原因及没有原因的结果仍返回 0。合成终端及结果传递回归测试位于 `tests/codex-capacity.test.ts`。
 
 ## 不要提交什么
 

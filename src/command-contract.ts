@@ -90,6 +90,10 @@ export function resolveWaitTargets(db: StateDB, ids: string[], job?: string): st
   return active.map((session) => session.id);
 }
 
+// A helper that stopped on the model's side: a retry of the same turn fails the
+// same way, so `wait` exits 1 and the host relaunches later or picks another route.
+const MODEL_STOP_REASONS = new Set(["model_capacity", "usage_limit", "content_refused"]);
+
 export function renderModelsText(agent?: string): string {
   return ["Available models", "", renderNameDirectory(agent)].join("\n");
 }
@@ -220,7 +224,7 @@ export const COMMAND_CONTRACTS: CommandContract[] = [
       );
       ctx.print(JSON.stringify(result, null, 2));
       return (Array.isArray(result) ? result : [result]).some(entry => entry.status === "needs_attention"
-        && (entry.reason === "model_capacity" || entry.reason === "usage_limit")) ? 1 : 0;
+        && MODEL_STOP_REASONS.has(entry.reason ?? "")) ? 1 : 0;
     },
   },
   {
