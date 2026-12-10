@@ -221,6 +221,38 @@ describe("state schema migrations", () => {
     }
   }, 15000);
 
+  test("a database deleted under a live connection reopens; a live one keeps its -wal and -shm", () => {
+    const session = (id: string) => ({ id, parentId: "parent", agentType: "codex", task: "synthetic task",
+      ownerToken: "test-token", projectPath: root });
+    const held = new StateDB(dbPath);
+    const live = new StateDB(join(root, "live.db"));
+    try {
+      held.createSession(session("held"));
+      rmSync(dbPath);
+      // The held connection's -wal and -shm are left over the new file: reopening removes them once.
+      const reopened = new StateDB(dbPath);
+      try {
+        reopened.createSession(session("fresh"));
+        expect(reopened.listSessions().map(row => row.id)).toEqual(["fresh"]);
+      } finally {
+        reopened.close();
+      }
+      // Opening an existing database never touches its live journal files.
+      live.createSession(session("live"));
+      const second = new StateDB(join(root, "live.db"));
+      try {
+        expect(existsSync(join(root, "live.db-wal")) && existsSync(join(root, "live.db-shm"))).toBe(true);
+        live.createSession(session("still-live"));
+        expect(second.listSessions().map(row => row.id).sort()).toEqual(["live", "still-live"]);
+      } finally {
+        second.close();
+      }
+    } finally {
+      try { held.close(); } catch {}
+      live.close();
+    }
+  });
+
   test("adding role to an existing modern schema preserves its saved model and permission settings", () => {
     const previous = new StateDB(dbPath);
     previous.createSession({ id: "saved", parentId: "p", agentType: "codex", task: "original task", ownerToken: "tok", projectPath: root,

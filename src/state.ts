@@ -176,120 +176,135 @@ export class StateDB {
   private db: Database;
 
   constructor(dbPath: string) {
-    // Clean up orphaned WAL/SHM files left behind when only the main DB file
-    // was deleted (e.g. in test teardown), to avoid disk I/O errors on reopen.
-    if (!existsSync(dbPath)) {
-      for (const suffix of ["-wal", "-shm"]) {
-        const f = dbPath + suffix;
-        if (existsSync(f)) try { unlinkSync(f); } catch {}
-      }
-    }
-    this.db = new Database(dbPath);
+    const missing = !existsSync(dbPath);
     try {
-      this.db.exec("PRAGMA busy_timeout = 5000;");
-      try {
-        this.db.exec("PRAGMA journal_mode=WAL;");
-      } catch (error) {
-        const code = (error as { code?: string }).code;
-        if (code !== "SQLITE_BUSY" && code !== "SQLITE_BUSY_RECOVERY") {
-          throw error;
-        }
-      }
-      // Multiple CLI processes may open an old database together. Acquire the
-      // write lock before inspecting its schema so migrations cannot race on
-      // the same missing column or observe a partially migrated table.
-      this.db.transaction(() => {
-        this.db.exec(`
-          CREATE TABLE IF NOT EXISTS sessions (
-            id TEXT PRIMARY KEY,
-            parent_id TEXT NOT NULL,
-            agent_type TEXT NOT NULL,
-            task TEXT NOT NULL,
-            status TEXT NOT NULL DEFAULT '${SESSION_STATUS.Running}',
-            owner_token TEXT NOT NULL,
-            project_path TEXT NOT NULL,
-            created_at TEXT NOT NULL,
-            updated_at TEXT NOT NULL,
-            label TEXT,
-            model TEXT,
-            effort TEXT,
-            role TEXT,
-            safe INTEGER NOT NULL DEFAULT 0
-          )
-        `);
-        const columns = this.db.prepare("PRAGMA table_info(sessions)").all() as Array<{ name: string }>;
-        // Migration: drop legacy tmux_session column.
-        if (columns.some((column) => column.name === "tmux_session")) {
-          this.db.exec("ALTER TABLE sessions DROP COLUMN tmux_session");
-        }
-        // Migration: add depth column for O(1) nesting validation.
-        if (!columns.some((column) => column.name === "depth")) {
-          this.db.exec("ALTER TABLE sessions ADD COLUMN depth INTEGER NOT NULL DEFAULT 1");
-        }
-        // Migration: add agent resume and session lineage columns.
-        if (!columns.some((column) => column.name === "agent_resume_id")) {
-          this.db.exec("ALTER TABLE sessions ADD COLUMN agent_resume_id TEXT");
-        }
-        if (!columns.some((column) => column.name === "resumed_from")) {
-          this.db.exec("ALTER TABLE sessions ADD COLUMN resumed_from TEXT");
-        }
-        // Migration: add launch-time model/effort columns so resume can reuse them.
-        if (!columns.some((column) => column.name === "model")) {
-          this.db.exec("ALTER TABLE sessions ADD COLUMN model TEXT");
-        }
-        if (!columns.some((column) => column.name === "effort")) {
-          this.db.exec("ALTER TABLE sessions ADD COLUMN effort TEXT");
-        }
-        // Migration: preserve the launch permission posture across native resume.
-        if (!columns.some((column) => column.name === "safe")) {
-          this.db.exec("ALTER TABLE sessions ADD COLUMN safe INTEGER NOT NULL DEFAULT 0");
-        }
-        // Existing sessions retain an unknown role; new launch defaults must
-        // not reinterpret their original model or intended use.
-        if (!columns.some((column) => column.name === "role")) {
-          this.db.exec("ALTER TABLE sessions ADD COLUMN role TEXT");
-        }
-        // Keep the CAS version separate from timestamps used for drain timing.
-        if (!columns.some((column) => column.name === "version")) {
-          this.db.exec("ALTER TABLE sessions ADD COLUMN version INTEGER NOT NULL DEFAULT 0");
-        }
-        // Migration: acceptance command, launch baseline, and hand lineage for evidence.
-        // job_id groups the hands of one change so they can be checked and awaited together.
-        for (const column of ["check_cmd", "base_commit", "after_id", "nudged_at", "job_id", "target_fingerprint", "target_result_dirs", "delivery_root", "unblind", "scope", "turn_started_at", "turn_input_digest", "turn_input_history", "turn_in_flight"]) {
-          if (!columns.some((existing) => existing.name === column)) {
-            this.db.exec(`ALTER TABLE sessions ADD COLUMN ${column} TEXT`);
-          }
-        }
-        if (!columns.some((column) => column.name === "turn_input_ambiguous")) {
-          this.db.exec("ALTER TABLE sessions ADD COLUMN turn_input_ambiguous INTEGER");
-        }
-        if (!columns.some((column) => column.name === "turn_input_sent")) {
-          this.db.exec("ALTER TABLE sessions ADD COLUMN turn_input_sent INTEGER");
-        }
-        if (!columns.some((column) => column.name === "turn_hook_offset")) {
-          this.db.exec("ALTER TABLE sessions ADD COLUMN turn_hook_offset INTEGER");
-        }
-        if (!columns.some((column) => column.name === "launch_pid")) {
-          this.db.exec("ALTER TABLE sessions ADD COLUMN launch_pid INTEGER");
-        }
-        if (!columns.some((column) => column.name === "mail_sent")) {
-          this.db.exec("ALTER TABLE sessions ADD COLUMN mail_sent INTEGER NOT NULL DEFAULT 0");
-        }
-        if (!columns.some((column) => column.name === "mail_budget")) {
-          this.db.exec("ALTER TABLE sessions ADD COLUMN mail_budget INTEGER");
-        }
-        // Metadata survives clean so recipient sequences and receipt evidence
-        // do not depend on the sender's continued presence or project path.
-        this.db.exec(`CREATE TABLE IF NOT EXISTS peer_mail (
-          to_id TEXT NOT NULL, seq INTEGER NOT NULL, from_id TEXT NOT NULL,
-          ts TEXT NOT NULL, bytes INTEGER NOT NULL, path TEXT NOT NULL, read_at TEXT,
-          PRIMARY KEY (to_id, seq)
-        )`);
-      }).immediate();
+      this.db = StateDB.open(dbPath);
     } catch (error) {
-      try { this.db.close(); } catch {}
+      // A database deleted while another connection still held it leaves that
+      // connection's -wal and -shm behind, and a new file at the same path
+      // fails over them with a disk I/O error (SQLITE_IOERR_SHORT_READ). Remove
+      // them and retry once, only after such a failure: removing them whenever
+      // the file was missing also removed the files of a process that created
+      // the database a moment earlier, which then failed with
+      // SQLITE_IOERR_VNODE and could lose its writes (#24).
+      if (!missing || !String((error as { code?: unknown }).code ?? "").startsWith("SQLITE_IOERR")) throw error;
+      for (const suffix of ["-wal", "-shm"]) try { unlinkSync(dbPath + suffix); } catch {}
+      this.db = StateDB.open(dbPath);
+    }
+  }
+
+  private static open(dbPath: string): Database {
+    const db = new Database(dbPath);
+    try {
+      StateDB.initialize(db);
+    } catch (error) {
+      try { db.close(); } catch {}
       throw error;
     }
+    return db;
+  }
+
+  private static initialize(db: Database): void {
+    db.exec("PRAGMA busy_timeout = 5000;");
+    try {
+      db.exec("PRAGMA journal_mode=WAL;");
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (code !== "SQLITE_BUSY" && code !== "SQLITE_BUSY_RECOVERY") {
+        throw error;
+      }
+    }
+    // Multiple CLI processes may open an old database together. Acquire the
+    // write lock before inspecting its schema so migrations cannot race on
+    // the same missing column or observe a partially migrated table.
+    db.transaction(() => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS sessions (
+          id TEXT PRIMARY KEY,
+          parent_id TEXT NOT NULL,
+          agent_type TEXT NOT NULL,
+          task TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT '${SESSION_STATUS.Running}',
+          owner_token TEXT NOT NULL,
+          project_path TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          label TEXT,
+          model TEXT,
+          effort TEXT,
+          role TEXT,
+          safe INTEGER NOT NULL DEFAULT 0
+        )
+      `);
+      const columns = db.prepare("PRAGMA table_info(sessions)").all() as Array<{ name: string }>;
+      // Migration: drop legacy tmux_session column.
+      if (columns.some((column) => column.name === "tmux_session")) {
+        db.exec("ALTER TABLE sessions DROP COLUMN tmux_session");
+      }
+      // Migration: add depth column for O(1) nesting validation.
+      if (!columns.some((column) => column.name === "depth")) {
+        db.exec("ALTER TABLE sessions ADD COLUMN depth INTEGER NOT NULL DEFAULT 1");
+      }
+      // Migration: add agent resume and session lineage columns.
+      if (!columns.some((column) => column.name === "agent_resume_id")) {
+        db.exec("ALTER TABLE sessions ADD COLUMN agent_resume_id TEXT");
+      }
+      if (!columns.some((column) => column.name === "resumed_from")) {
+        db.exec("ALTER TABLE sessions ADD COLUMN resumed_from TEXT");
+      }
+      // Migration: add launch-time model/effort columns so resume can reuse them.
+      if (!columns.some((column) => column.name === "model")) {
+        db.exec("ALTER TABLE sessions ADD COLUMN model TEXT");
+      }
+      if (!columns.some((column) => column.name === "effort")) {
+        db.exec("ALTER TABLE sessions ADD COLUMN effort TEXT");
+      }
+      // Migration: preserve the launch permission posture across native resume.
+      if (!columns.some((column) => column.name === "safe")) {
+        db.exec("ALTER TABLE sessions ADD COLUMN safe INTEGER NOT NULL DEFAULT 0");
+      }
+      // Existing sessions retain an unknown role; new launch defaults must
+      // not reinterpret their original model or intended use.
+      if (!columns.some((column) => column.name === "role")) {
+        db.exec("ALTER TABLE sessions ADD COLUMN role TEXT");
+      }
+      // Keep the CAS version separate from timestamps used for drain timing.
+      if (!columns.some((column) => column.name === "version")) {
+        db.exec("ALTER TABLE sessions ADD COLUMN version INTEGER NOT NULL DEFAULT 0");
+      }
+      // Migration: acceptance command, launch baseline, and hand lineage for evidence.
+      // job_id groups the hands of one change so they can be checked and awaited together.
+      for (const column of ["check_cmd", "base_commit", "after_id", "nudged_at", "job_id", "target_fingerprint", "target_result_dirs", "delivery_root", "unblind", "scope", "turn_started_at", "turn_input_digest", "turn_input_history", "turn_in_flight"]) {
+        if (!columns.some((existing) => existing.name === column)) {
+          db.exec(`ALTER TABLE sessions ADD COLUMN ${column} TEXT`);
+        }
+      }
+      if (!columns.some((column) => column.name === "turn_input_ambiguous")) {
+        db.exec("ALTER TABLE sessions ADD COLUMN turn_input_ambiguous INTEGER");
+      }
+      if (!columns.some((column) => column.name === "turn_input_sent")) {
+        db.exec("ALTER TABLE sessions ADD COLUMN turn_input_sent INTEGER");
+      }
+      if (!columns.some((column) => column.name === "turn_hook_offset")) {
+        db.exec("ALTER TABLE sessions ADD COLUMN turn_hook_offset INTEGER");
+      }
+      if (!columns.some((column) => column.name === "launch_pid")) {
+        db.exec("ALTER TABLE sessions ADD COLUMN launch_pid INTEGER");
+      }
+      if (!columns.some((column) => column.name === "mail_sent")) {
+        db.exec("ALTER TABLE sessions ADD COLUMN mail_sent INTEGER NOT NULL DEFAULT 0");
+      }
+      if (!columns.some((column) => column.name === "mail_budget")) {
+        db.exec("ALTER TABLE sessions ADD COLUMN mail_budget INTEGER");
+      }
+      // Metadata survives clean so recipient sequences and receipt evidence
+      // do not depend on the sender's continued presence or project path.
+      db.exec(`CREATE TABLE IF NOT EXISTS peer_mail (
+        to_id TEXT NOT NULL, seq INTEGER NOT NULL, from_id TEXT NOT NULL,
+        ts TEXT NOT NULL, bytes INTEGER NOT NULL, path TEXT NOT NULL, read_at TEXT,
+        PRIMARY KEY (to_id, seq)
+      )`);
+    }).immediate();
   }
 
   createSession(input: CreateSessionInput): SessionRecord {
