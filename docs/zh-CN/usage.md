@@ -63,6 +63,7 @@ token=$(echo "$result" | jq -r .ownerToken)
 - `writerConflict`（可选）：同一棵目录树中（物理 project 路径相同，或一个包含另一个）仍在活跃的其他 session，且双方至少有一个不是 `reviewer`。比较前会解析符号链接和文件系统别名，包括 macOS 的 `/tmp` 与 `/private/tmp`；`/` 与所有项目重叠。路径保留文件系统自身的大小写规则，不会统一转成小写。已保存的目录不存在时，会解析最近的现存祖先，并保留缺失部分。每项包含 `sessionId`、`role`、`status` 和 `projectPath`。launch 仍会进行，但 evidence 将无法分辨改动属于谁。除非重叠是有意的，请 kill 其中一个，或改用 `--worktree` 重新 launch。同一棵树中的两个 reviewer 不会被报告，发起本次 launch 的 helper 本身也不会（它负责委派并等待）；`--worktree` 启动的 session 不会产生冲突。
 - `taskWarning`（可选）：`--task` 文本较短且含 `/tmp/`、`/private/tmp/` 或 `scratchpad/` 路径，通常意味着任务引用了可能消失的临时文件。请把内容放进持久文件，改用 `--file`。
 - `codexTrust`（可选）：Codex 显示了 "Folder access" 界面，ahelpa 在 **Trust and continue** 上按了 Enter。值是 Codex 在该界面上显示的仓库根目录，现已写入 `CODEX_HOME/config.toml` 的信任记录（见 [Parent 追踪与 safe mode](#parent-追踪与-safe-mode)）。未出现该界面时不返回此字段。`resume` 以相同方式报告。
+- `submitNudged`（可选）：第一次回车后任务仍留在 CLI 的输入框里，driver 补按的那一次回车把它发了出去。无需处理；如果某个 CLI 升级后这种情况变多，说明它读取输入的方式变了（`scripts/drift-check.ts` 会统计）。
 - `warning`（可选）：任务已投递，但 driver 尚未确认新回合。session 以 `needs_attention` 开始，所以 `wait` 会立即返回；之后 helper 打出 DONE 或 NEED_HELP 时，daemon 仍会结算它。用 `capture` 查看输入框：任务还在输入框里就用 `send ""` 提交；已经在运行就等这一回合结束再发下一条。检查投递期间保持 helper 存活。
 
 多行任务可以从 UTF-8 文件直接启动，替代 `--task`：

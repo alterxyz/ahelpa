@@ -43,6 +43,36 @@ describe("claude driver: an unsent instruction whose start scrolled out of the c
   });
 });
 
+// Claude Code 2.1.332 (drift-check, 2026-12-10, paths replaced): a draft taller than the composer scrolls, the top
+// rule reads "↑ 5 more", and no "❯" row is left on screen.
+const scrolled = fixture("scrolled-unsent-2.1.332");
+
+describe("claude driver: an unsent instruction in a scrolled composer (↑ N more)", () => {
+  test("the fixture has no ❯ row, only the scroll marker and the instruction's end", () => {
+    expect(scrolled).not.toMatch(/^❯/m);
+    expect(scrolled).toMatch(/^─+ ↑ \d+ more/m);
+  });
+
+  test("gets one Enter, then counts once work shows", async () => {
+    const shown = [scrolled, scrolled, submitted];
+    const runtime = { ...screen(scrolled), async capture() { return shown.shift() ?? submitted; } };
+    expect(await driver.afterTaskSubmitted("s", runtime, { beforeOutput: before })).toBe(true);
+    expect(runtime.sent).toEqual([""]);
+  });
+
+  test("gets no Enter for someone else's draft, a working turn, or a numbered menu", async () => {
+    for (const shown of [
+      scrolled.replace("  the end of the task file.", "  the end of the task file. Then also fix the README."),
+      scrolled.replace("  ⏵⏵ bypass", "✢ Working… (3s · esc to interrupt)\n  ⏵⏵ bypass"),
+      scrolled.replace("  the end of the task file.", "  the end of the task file.\n  1. Yes"),
+    ]) {
+      const runtime = screen(shown);
+      await driver.afterTaskSubmitted("s", runtime, { beforeOutput: before });
+      expect(runtime.sent).toEqual([]);
+    }
+  });
+});
+
 describe("claude driver: a task whose ❯ row wrapped off the pane", () => {
   test("the fixture really has no ❯ task row, only the instruction's tail with work below it", () => {
     expect(submitted).not.toMatch(/^❯ Please read/m);

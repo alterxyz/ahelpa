@@ -75,6 +75,18 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+describe("submitNudged in the launch result", () => {
+  test("is set only when confirming the turn took the driver's lone Enter", async () => {
+    spyOn(driver, "prepareForTask").mockResolvedValue(undefined);
+    const typed = spyOn(Tmux, "sendKeys").mockResolvedValue();
+    spyOn(driver, "afterTaskSubmitted").mockImplementation(async (id, runtime) => { await runtime.sendKeys(id, ""); return true; });
+    expect(await launchJson()).toMatchObject({ submitNudged: true });
+    expect(typed.mock.calls.at(-1)?.[1]).toBe("");
+    spyOn(driver, "afterTaskSubmitted").mockResolvedValue(true);
+    expect(await launchJson()).not.toHaveProperty("submitNudged");
+  });
+});
+
 describe("codexTrust in the launch and resume results", () => {
   test.each([["default", []], ["--safe", ["--safe"]]])("launch reports the root the driver trusted in %s mode", async (_mode, flags) => {
     spyOn(driver, "prepareForTask").mockResolvedValue({ codexTrust: "<repo root>" });

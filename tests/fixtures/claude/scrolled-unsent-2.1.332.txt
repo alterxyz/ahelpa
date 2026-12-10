@@ -1,0 +1,24 @@
+
+ ▐▛███▛█   Claude Code v2.1.332
+▝▜██████▀  Sonnet 5.5 with high effort · Claude xxxxx
+ ▝▝   ▝▝   /Users/dev/projects/repo · /rc
+
+
+
+
+
+
+
+
+  tmux focus-events off · add 'set -g focus-events on' to ~/.tmux.conf and re…
+─── ↑ 5 more ───────────────────────────────────────────────────────────────────
+  /Users/dev/projects/repo/.ahelpa/claude-0123456789ab/summary.md
+  and put supporting artifacts under
+  /Users/dev/projects/repo/.ahelpa/claude-0123456789ab/artifacts.
+  When you are finished, output [AHELPA:DONE] on its own line. If you are
+  stuck and need help, output [AHELPA:NEED_HELP] on its own line. Tags: see
+  the end of the task file.
+
+────────────────────────────────────────────────────────────────────────────────
+   Sonnet 5.5·high │ — ctx │ main
+  ⏵⏵ bypass permissions on · 1 monitor

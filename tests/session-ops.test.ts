@@ -238,6 +238,24 @@ describe("session operations", () => {
     }
   });
 
+  test("trust wording in a reply above a ready Codex composer does not block send; an unreadable pane does", async () => {
+    db = new StateDB(TEST_DB);
+    db.createSession({ id: "codex-quoted", parentId: "p", agentType: "codex", task: "t", ownerToken: "tok", projectPath: "/tmp" });
+    db.updateStatus("codex-quoted", "needs_attention");
+    const quoted = "• The old prompt said: Press t to trust all, then Press space or enter to toggle.\n\n› Ask Codex to do anything\n\n  gpt-example · 80% context left";
+    spyOn(Tmux, "capture").mockResolvedValue(quoted);
+    const typed = spyOn(Tmux, "sendKeys").mockResolvedValue();
+    spyOn(FIFO, "create").mockResolvedValue();
+    spyOn(daemon, "isDaemonRunning").mockReturnValue(true);
+    await send(db, "codex-quoted", "tok", "Go on");
+    expect(typed).toHaveBeenCalledWith("codex-quoted", "Go on");
+    mock.restore();
+    spyOn(Tmux, "capture").mockRejectedValue(new Error("no pane"));
+    const blocked = spyOn(Tmux, "sendKeys").mockResolvedValue();
+    await expect(send(db, "codex-quoted", "tok", "Go on")).rejects.toThrow("could not read codex-quoted's screen");
+    expect(blocked).not.toHaveBeenCalled();
+  });
+
   test("sendTask rejects a legacy relative project instead of writing results under the caller directory", async () => {
     db = new StateDB(TEST_DB);
     db.createSession({ id: "relative-project", parentId: "p", agentType: "codex", task: "original", ownerToken: "tok", projectPath: "." });

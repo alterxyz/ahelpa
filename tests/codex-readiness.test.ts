@@ -224,6 +224,15 @@ describe("codex readiness against live menus and history", () => {
     expect(notes).toBeUndefined();
   });
 
+  test("the submit nudge never presses Enter on a hooks review that opened after the task", async () => {
+    const echo = "› Please read and complete the task described in /tmp/t.md. Tags: see the end of the task file.";
+    const menu = `${echo}\n\n  Hooks need review\n  9 hooks are new or changed.\n\n› 1. Review hooks\n  2. Trust all and continue\n  3. Continue without trusting (hooks won't run)\n\n  enter confirm · esc skip`;
+    const runtime = replay([menu]);
+    await driver.afterTaskSubmitted("replay", runtime, { beforeOutput: prompt });
+    expect(runtime.sent).toEqual([]);
+    expect(runtime.keys).toEqual([]);
+  });
+
   test("afterTaskSubmitted retains numbered user turns as evidence", async () => {
     const runtime = replay(["› 1. fix the bug\nWorking (1s)"]);
     expect(await driver.afterTaskSubmitted("replay", runtime, { beforeOutput: prompt })).toBe(true);

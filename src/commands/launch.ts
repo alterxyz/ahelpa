@@ -73,6 +73,9 @@ export interface LaunchResult {
   codexTrust?: string;
   // Set when Codex asked to trust new or changed project hooks and the driver skipped them: the helper runs without them.
   codexHooksSkipped?: boolean;
+  // Set when the task stayed in the composer after the first Enter and the driver's one extra Enter sent it. A rate
+  // that rises after a CLI update means the CLI changed how it reads typed input (see scripts/drift-check.ts).
+  submitNudged?: boolean;
   jobId?: string;
   // Active sessions sharing this tree where at least one side may write. The
   // launch proceeds; evidence can no longer say whose change is whose.
@@ -508,6 +511,7 @@ export async function executeLaunch(plan: LaunchPlan): Promise<LaunchResult> {
   let submissionUnconfirmed = false;
   let codexTrust: string | undefined;
   let codexHooksSkipped = false;
+  let submitNudged = false;
   let resultLink: string | null = null;
   let worktreeLock: LockOutcome | null = null;
   try {
@@ -581,9 +585,15 @@ export async function executeLaunch(plan: LaunchPlan): Promise<LaunchResult> {
     }
     assertLaunchReservation(plan.input.db, plan.sessionId);
     const row = plan.input.db.getSession(plan.sessionId)!;
+    // An Enter on its own while confirming the turn is the driver's submit nudge.
+    const submissionRuntime: DriverRuntime = {
+      ...driverRuntime,
+      sendKeys: async (sessionId, text) => { if (text === "") submitNudged = true; await driverRuntime.sendKeys(sessionId, text); },
+      sendKey: async (sessionId, key) => { if (key === "Enter") submitNudged = true; await driverRuntime.sendKey(sessionId, key); },
+    };
     const submitted = await deliverTurn(plan.input.db, row, plan.fileHandoff.taskInstruction,
       () => driverRuntime.sendKeys(plan.sessionId, plan.fileHandoff.taskInstruction), {
-        afterSend: () => plan.driver.afterTaskSubmitted(plan.sessionId, driverRuntime, submissionContext),
+        afterSend: () => plan.driver.afterTaskSubmitted(plan.sessionId, submissionRuntime, submissionContext),
       });
     if (!submitted) {
       // If the task instruction is visibly on the pane, the agent has it: do not
@@ -665,6 +675,7 @@ export async function executeLaunch(plan: LaunchPlan): Promise<LaunchResult> {
   if (worktreeLock) result.worktreeLock = worktreeLock;
   if (codexTrust) result.codexTrust = codexTrust;
   if (codexHooksSkipped) result.codexHooksSkipped = true;
+  if (submitNudged) result.submitNudged = true;
   if (submissionUnconfirmed) {
     result.warning = `${plan.driver.name} received the task but did not confirm a new turn; session marked needs_attention`;
   }

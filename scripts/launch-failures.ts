@@ -16,6 +16,10 @@ interface Shape { harness: RegExp; name: string; test: (screen: string) => boole
 const lastLine = (screen: string) => screen.trimEnd().split("\n").at(-1) ?? "";
 // The instruction's last sentence inside the latest composer (from its "❯" row to the rule below it).
 function unsentInstruction(screen: string): boolean {
+  // Claude Code 2.1.332 scrolls a tall draft: the composer's top rule reads "↑ N more" and no "❯" row is left.
+  const scrolled = [...screen.matchAll(/^─+[^\S\n]*↑[^\S\n]*\d+[^\S\n]+more\b.*$/gm)].at(-1)?.index;
+  if (scrolled !== undefined && screen.slice(scrolled).split("\n").slice(1).join("\n").split(/\n─{3,}/)[0]
+    .replace(/\s/g, "").includes("Tags:seetheendofthetaskfile.")) return true;
   const at = [...screen.matchAll(/^❯[^\S\n]\S.*$/gm)].at(-1)?.index;
   if (at === undefined) return false;
   const composer = screen.slice(at).split(/\n─{10,}/)[0];
@@ -27,7 +31,7 @@ const SHAPES: Shape[] = [
   { harness: /^claude/, name: "folder trust", test: (s) => s.includes("Yes, I trust this folder"),
     note: "by design: trust the repository's main checkout once (skill item 13)" },
   { harness: /^claude/, name: "instruction unsent in composer", test: unsentInstruction,
-    note: "Enter lost; the submit nudge covers it since 2026-12-10" },
+    note: "Enter lost; the submit nudge covers it since 2026-12-10, the scrolled composer (↑ N more) too" },
   { harness: /^claude/, name: "still starting", test: (s) => /Claude Code is still starting/.test(s), note: "slow start under load" },
   { harness: /^claude/, name: "usage notice", test: (s) => /now using usage credits|usage limit/i.test(s), note: "account usage" },
   { harness: /^codex/, name: "hooks menu", test: (s) => /Hooks need review/.test(s) && /1\. Review hooks/.test(s),
