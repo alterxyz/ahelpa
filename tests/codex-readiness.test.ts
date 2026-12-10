@@ -268,11 +268,12 @@ describe("codex Folder access screen", () => {
 
   const failure = (promise: Promise<unknown>) => promise.then(() => "", (error: Error) => error.message);
 
-  test("an Enter that does not clear the screen is not repeated, and the launch fails naming the trust it left behind", async () => {
+  test("an Enter that does not clear the screen is not repeated, and the launch fails saying the trust may be missing", async () => {
     const runtime = replay([folder120]);
     const message = await failure(driver.prepareForTask("replay", runtime));
     expect(message).toContain("did not reach its input prompt");
-    expect(message).toContain("Folder access was accepted for <repo root>");
+    expect(message).toContain("still showed its Folder access screen for <repo root> after one Enter, so it may not be trusted");
+    expect(message).not.toContain("Folder access was accepted");
     expect(runtime.keys).toEqual(["Enter"]);
     expect(runtime.sent).toEqual([]);
     expect(runtime.captures).toBe(20);
