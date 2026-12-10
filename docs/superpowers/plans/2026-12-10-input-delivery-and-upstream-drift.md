@@ -40,7 +40,7 @@ Fixed the same night: launch escapes the hooks table and toggles; drivers name t
 - [x] `submitNudged` in the launch result (`6f8d1cb`) and `scripts/drift-check.ts` with `<AHELPA_HOME>/verified-versions.json` (`85274b5`).
 - [x] Devin CLI 3000.17 screens read (`48f769f`).
 - [x] Claude 2.1.332 scrolled composer (`↑ N more`) recognized by the submit nudge (`a142067`), found by the first drift-check run.
-- [x] Review fixes: older Codex hook hints count only without a composer below them; `send`/`task` refuse when the pane cannot be read; drift-check cleans its private helpers and verifies only when every launch passed (`5c9a45e`); its report names why helpers stopped (`c5e83f5`).
+- [x] Review fixes: older Codex hook hints count only without a composer below them; drift-check cleans its private helpers and verifies only when every launch passed (`5c9a45e`); its report names why helpers stopped (`c5e83f5`).
 
 ## Open
 
@@ -48,7 +48,7 @@ Fixed the same night: launch escapes the hooks table and toggles; drivers name t
 - [ ] **Codex 0.176 hooks review after a submit.** With changed hooks untrusted, a Codex helper stops at "Hooks need review" right after its task and settles `needs_attention`. Launch escapes the same menu at startup; pressing Escape here too would keep helpers running without those hooks. The owner decides, since it decides which hooks helpers run. Until then, reviewing the hooks once in `codex` clears it.
 - [ ] **Bracketed paste as the transport** (`tmux load-buffer` + `paste-buffer -p`, then Enter once the draft shows and the screen settles). Switch a CLI only when drift-check shows its `submitNudged` or failure rate rising; Claude 2.1.332 shows none.
 - [ ] **One look-press-verify primitive for drivers** (state before, key, state after, bounded retries, a log line) to replace the per-driver one-shot flags. First user: Codex Folder access, whose Enter was once not taken.
-- [ ] **A composer check before `send`**, not only the trust-screen refusal. A contract change: hosts may use `send` to answer a helper's question.
+- [ ] **A composer check before `send`**, not only the trust-screen refusal. A contract change: hosts may use `send` to answer a helper's question. With it, decide what `send`/`task` do when the pane cannot be read: they still type (refusing broke 8 tests that have no pane, so it was backed out on 2026-12-10).
 - [ ] **`doctor` shows "verified here on <version>"** from `verified-versions.json`.
 - [ ] **Mistral Large and task files.** Once on 2026-12-10 it refused a task because the task file's content is "data, not instructions". Watch for it in real use; if it recurs, the task instruction may need to say that the file is the user's own task.
 - [ ] **Turn anchoring on our instruction text** for drivers that still key on a glyph (Devin's echo moved from `❭` to `│` in 3000.17).
