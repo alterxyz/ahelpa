@@ -14,6 +14,8 @@ From the 84 screens in `~/.ahelpa/launch-failures/` (`scripts/launch-failures.ts
 - gemini 9, deepseek 6, mistral 1 and codex 5 ended on a drawn composer with the task not shown as a turn, on 2026-11-13, 11-16, 11-19 and 11-25: days with many parallel launches.
 - Codex 0.172 and 0.176 were not measured: the first probe's check was wrong (an instruction taller than the pane hid the composer row) and the second hit the incident below.
 
+The first `scripts/drift-check.ts` run (2026-12-10, 3 launches per helper) found a live case: Claude Code 2.1.332 scrolls a draft taller than its composer (top rule `─── ↑ 5 more ───`, no `❯` row left), and 2 of 4 Claude launches lost the Enter after the task; the nudge looked for the `❯` row and never fired. Fixed the same night (`a142067`); a second run sent 6 of 6 on the first Enter, so the loss is intermittent. The same run: gemini (agy 1.5.28), deepseek (Vibe 3.1.1) and devin (3000.17.16) passed; codex 0.176 stopped at the hooks review (below); glm stopped at the OpenCode Go plan's 429; mistral failed once because Mistral Large refused the gate task, saying it treats the task file's content as data and not as instructions, then passed on a rerun (5 of 5 launches).
+
 Upstream changed three times in one day: Devin CLI 3000.14.30821 to 3000.16.11 to 3000.17.16 (user echo `❭` became `│`, the status line gained a suffix), Codex 0.172.0 to 0.176.0 (hooks table and per-event toggles at startup and after a submit), agy 1.5.13 to 1.5.28 (no screen change found).
 
 ## Incident, 2026-12-10
@@ -37,6 +39,8 @@ Fixed the same night: launch escapes the hooks table and toggles; drivers name t
 - [x] Failed launches keep `launch-failures/<id>.json` (error, phase, CLI and ahelpa versions) and `scripts/launch-failures.ts` sorts them (`31e74f2`, `d1e4a41`).
 - [x] `submitNudged` in the launch result (`6f8d1cb`) and `scripts/drift-check.ts` with `<AHELPA_HOME>/verified-versions.json` (`85274b5`).
 - [x] Devin CLI 3000.17 screens read (`48f769f`).
+- [x] Claude 2.1.332 scrolled composer (`↑ N more`) recognized by the submit nudge (`a142067`), found by the first drift-check run.
+- [x] Review fixes: older Codex hook hints count only without a composer below them; `send`/`task` refuse when the pane cannot be read; drift-check cleans its private helpers and verifies only when every launch passed (`5c9a45e`); its report names why helpers stopped (`c5e83f5`).
 
 ## Open
 
@@ -46,4 +50,5 @@ Fixed the same night: launch escapes the hooks table and toggles; drivers name t
 - [ ] **One look-press-verify primitive for drivers** (state before, key, state after, bounded retries, a log line) to replace the per-driver one-shot flags. First user: Codex Folder access, whose Enter was once not taken.
 - [ ] **A composer check before `send`**, not only the trust-screen refusal. A contract change: hosts may use `send` to answer a helper's question.
 - [ ] **`doctor` shows "verified here on <version>"** from `verified-versions.json`.
+- [ ] **Mistral Large and task files.** Once on 2026-12-10 it refused a task because the task file's content is "data, not instructions". Watch for it in real use; if it recurs, the task instruction may need to say that the file is the user's own task.
 - [ ] **Turn anchoring on our instruction text** for drivers that still key on a glyph (Devin's echo moved from `❭` to `│` in 3000.17).
