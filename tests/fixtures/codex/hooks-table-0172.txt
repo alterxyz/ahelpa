@@ -1,0 +1,24 @@
+
+  >_ OpenAI Codex (v0.172.0)
+     /Users/dev/projects/repo
+  permissions: YOLO mode
+
+
+  Hooks
+  Lifecycle hooks from config and enabled plugins.
+
+  ⚠ 8 hooks need review before they can run.
+
+  Event                 Installed   Active      Review      Description
+
+  PreToolUse            0           0           0           Before a tool execut
+  PermissionRequest     0           0           0           When permission is r
+› PostToolUse           1           0           1           After a tool execute
+  PreCompact            0           0           0           Before context compa
+  PostCompact           0           0           0           After context compac
+  SessionStart          1           0           1           When a new session s
+  SessionEnd            1           0           1           Right before a sessi
+  UserPromptSubmit      2           0           2           When the user submit
+↓
+
+  t trust all · enter review · esc close

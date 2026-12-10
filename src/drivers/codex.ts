@@ -55,8 +55,15 @@ function codexNeedsPromptNudge(captureOutput: string): boolean {
 // sub-screen or trust them, and whether a project's hooks may run for helpers is the host's decision, not ahelpa's.
 // The menu is live only while every "›" row after its latest header is one of its own numbered options; a composer
 // below it means the menu is scrollback.
+// Codex 0.171+ can also open straight into its hooks table ("⚠ 8 hooks need review before they can run.", rows of
+// events, "t trust all · enter review · esc close"; 4 launches failed on it, 2026-11-25 to 12-09). Its selected row
+// ("› PostToolUse  1  0  1 …") is not the composer: text typed there reaches the table, where "t" trusts every hook.
+// Live while its footer is the last line on screen; Escape closes it like the menu.
+const HOOKS_TABLE_FOOTER = /^[^\S\n]*t trust all[^\S\n]*·[^\S\n]*enter review[^\S\n]*·[^\S\n]*esc close[^\S\n]*$/;
+
 export function codexNeedsHooksTrustEscape(captureOutput: string): boolean {
   if (/Press t to trust all/i.test(captureOutput) || /Press space or enter to toggle/i.test(captureOutput)) return true;
+  if (HOOKS_TABLE_FOOTER.test(captureOutput.trimEnd().split("\n").at(-1) ?? "")) return true;
   const header = [...captureOutput.matchAll(/^[^\S\n]*Hooks need review[^\S\n]*$/gm)].at(-1);
   if (header?.index === undefined) return false;
   const rows = [...captureOutput.slice(header.index).matchAll(/^[^\S\n]*›.*$/gm)];
