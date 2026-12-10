@@ -156,14 +156,20 @@ function userTurnMatches(captureOutput: string) {
   return [...captureOutput.matchAll(/^›\s+\S.*$/gmu)];
 }
 
+// Column-0 cells that can end a turn on the model's side: errors (■), warnings
+// (⚠), and the content refusal, an info cell (ⓘ) seen on 2026-10-11 and
+// 2026-12-01. Other info cells are not stops and must not hide an earlier error.
+const CODEX_STOP_CELL = /^(?:[■⚠][^\n]*|ⓘ[^\S\r\n]+This content can[’']t be shown\b[^\n]*)$/gm;
+
 function codexModelStopReason(segment: string): string | undefined {
   // Inspect the latest error only. Earlier tool bullets/spinners belong to the
   // failed attempt; evidence after the error means it recovered or is retrying.
-  const error = [...segment.matchAll(/^[■⚠][^\n]*$/gm)].at(-1);
+  const error = [...segment.matchAll(CODEX_STOP_CELL)].at(-1);
   if (error?.index === undefined) return;
   // Codex 0.154 uses a warning cell for capacity; other warnings can be retries.
   const reason = /^[■⚠][^\S\r\n]+Selected model is at capacity\.(?:\s|$)/i.test(error[0]) ? "model_capacity"
     : /^■[^\S\r\n]+(?:Usage limit reached|You've hit your usage limit)\b/i.test(error[0]) ? "usage_limit"
+    : error[0].startsWith("ⓘ") ? "content_refused"
     : undefined;
   if (!reason) return;
   const after = segment.slice(error.index + error[0].length);

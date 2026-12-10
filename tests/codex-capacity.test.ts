@@ -15,6 +15,7 @@ import { runCli } from "../src/command-contract";
 
 const pane = readFileSync(new URL("./fixtures/codex/model-capacity.txt", import.meta.url), "utf8");
 const pane0154 = readFileSync(new URL("./fixtures/codex/model-capacity-0.154.txt", import.meta.url), "utf8");
+const refusedPane = readFileSync(new URL("./fixtures/codex/content-refused.txt", import.meta.url), "utf8");
 const errorLine = "■ Selected model is at capacity. Please try a different model.";
 const expected = { status: "needs_attention", needHelpTags: null, reason: "model_capacity" } as const;
 
@@ -90,6 +91,23 @@ describe("Codex terminal model errors", () => {
   test.each(["Usage limit reached", "You've hit your usage limit. Try again later."])("explicit usage limit: %s", message => {
     expect(codexDriver.detectOutcome(pane.replace(errorLine, `■ ${message}`)))
       .toEqual({ status: "needs_attention", needHelpTags: null, reason: "usage_limit" });
+  });
+
+  test("a content refusal after earlier work is a model stop, not a running turn", () => {
+    // Shape of two real panes (2026-10-11, 2026-12-01): work rows stay above the
+    // refusal and the turn hook failed, so nothing else ended the turn.
+    const refused = { status: "needs_attention", needHelpTags: null, reason: "content_refused" } as const;
+    expect(codexDriver.detectOutcome(refusedPane)).toEqual(refused);
+    expect(codexDriver.detectOutcome(refusedPane.replace("’", "'"))).toEqual(refused);
+    expect(codexDriver.detectOutcome(refusedPane.replace("\n\n\n› Ask",
+      "\n\n  1 background terminal running · /ps to view · /stop to close\n\n\n› Ask"))).toEqual(refused);
+    // Quoted or indented, followed by work, or with no composer after it, it is not.
+    expect(codexDriver.detectStatus(refusedPane.replace("ⓘ This", "  ⓘ This"))).toBe("running");
+    expect(codexDriver.detectStatus(refusedPane.replace("› Ask", "• Ran ls\n\n› Ask"))).toBe("running");
+    expect(codexDriver.detectStatus(refusedPane.slice(0, refusedPane.indexOf("› Ask")))).toBe("running");
+    // Another info cell is not a stop, and does not hide an earlier capacity error.
+    expect(codexDriver.detectStatus(refusedPane.replace("ⓘ This content can’t be shown", "ⓘ Model changed"))).toBe("running");
+    expect(codexDriver.detectOutcome(pane.replace("› Ask", "ⓘ Tip: press f2 to view warnings\n\n› Ask"))).toEqual(expected);
   });
 
   test("leaves ambiguous stream errors and unrecognized error lines to existing monitoring", () => {
@@ -249,13 +267,13 @@ describe("capacity settlement and reporting", () => {
   test.each([false, true])("wait exit compatibility for legacy and model reasons (all=%s)", async all => {
     spyOn(daemon, "isDaemonRunning").mockReturnValue(true);
     const archive = new Archive(defaultRuntimeLayout.archiveDir());
-    for (const reason of [undefined, "turn ended without signal", "turn hook stop_failure: unknown", "model_capacity", "usage_limit"]) {
+    for (const reason of [undefined, "turn ended without signal", "turn hook stop_failure: unknown", "model_capacity", "usage_limit", "content_refused"]) {
       db.updateStatus(id, "needs_attention");
       archive.save(id, { status: "needs_attention", reason });
       const out: string[] = [];
       const code = await runCli(db, ["wait", id, ...(all ? ["--all"] : []), "--timeout", "0"],
         { print: value => out.push(value), printError: () => {} });
-      expect(code).toBe(reason === "model_capacity" || reason === "usage_limit" ? 1 : 0);
+      expect(code).toBe(reason === "model_capacity" || reason === "usage_limit" || reason === "content_refused" ? 1 : 0);
       const result = JSON.parse(out[0]);
       expect(all ? result[0] : result).toMatchObject({ status: "needs_attention" });
     }
