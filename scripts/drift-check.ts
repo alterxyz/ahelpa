@@ -8,7 +8,7 @@
 //
 // Default names are the routes without a per-call price (subscriptions, flat plans, a free plan). kimi, minimax and
 // deepseek-pi bill per use: name them to include them. Versions are read from install paths, never by running a CLI.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "fs";
 import { tmpdir, homedir } from "os";
 import { join, resolve } from "path";
 import { Database } from "bun:sqlite";
@@ -102,11 +102,23 @@ for (const name of names) {
       shapes[row.shape] = (shapes[row.shape] ?? 0) + 1;
     }
   }
+  // Why helpers stopped, from the private archive: a provider limit ("Pi: rate limited (429)", usage_limit) is not a
+  // driver fault, and the report should say so at a glance.
+  const reasons: Record<string, number> = {};
+  const archive = join(dir, "state", "archive");
+  if (existsSync(archive)) {
+    for (const id of readdirSync(archive)) {
+      const message = join(archive, id, "message.json");
+      if (!existsSync(message)) continue;
+      const { status, reason } = JSON.parse(readFileSync(message, "utf8"));
+      if (status !== "idle" && status !== "dead") reasons[reason ?? status] = (reasons[reason ?? status] ?? 0) + 1;
+    }
+  }
   // Verified only when the gate passed and every launch did.
   const entry: Entry = { version, checkedAt: new Date().toISOString(), gate: gate.code === 0 && failed === 0 ? "pass" : "fail", launches, nudged, failed, shapes };
   // Keep the last passing version when this one fails, so the next run checks it again.
   if (entry.gate === "pass" || !last) ledger[name] = entry;
-  lines.push(`- ${name} ${version}: ${entry.gate === "pass" ? "verified" : "NOT verified"}; gate ${gate.code === 0 ? "pass" : "fail"}; ${launches} launches, ${nudged} needed the extra Enter, ${failed} failed${Object.keys(shapes).length ? ` (${Object.entries(shapes).map(([k, v]) => `${k} ${v}`).join(", ")})` : ""}; evidence ${dir}`);
+  lines.push(`- ${name} ${version}: ${entry.gate === "pass" ? "verified" : "NOT verified"}; gate ${gate.code === 0 ? "pass" : "fail"}; ${launches} launches, ${nudged} needed the extra Enter, ${failed} failed${Object.keys(shapes).length ? ` (${Object.entries(shapes).map(([k, v]) => `${k} ${v}`).join(", ")})` : ""}${Object.keys(reasons).length ? `; stopped: ${Object.entries(reasons).map(([k, v]) => `${k} ×${v}`).join(", ")}` : ""}; evidence ${dir}`);
   if (gate.code !== 0) lines.push(`  last lines: ${(gate.out + gate.err).trim().split("\n").slice(-3).join(" | ").slice(0, 300)}`);
 }
 
