@@ -2,7 +2,7 @@
 
 Public name: `devin`. Nickname `swe` uses the same profile and prefix.
 
-Devin CLI is Cognition's terminal coding agent. It is an opt-in helper: launch it by name (see [profiles](profiles.md#devin)). Install it from `cli.devin.ai` and run `devin setup` once in a terminal to sign in; finish the whole wizard there, since ahelpa never types into it. The driver was verified on 3000.14.30821 (2026-11-19). `ahelpa doctor devin` reads the version from the install path (`~/.local/share/devin/cli/_versions/<version>/bin/devin`) without running `devin`, and reports `unknown` when `~/.local/share/devin/credentials.toml` is missing.
+Devin CLI is Cognition's terminal coding agent. It is an opt-in helper: launch it by name (see [profiles](profiles.md#devin)). Install it from `cli.devin.ai` and run `devin setup` once in a terminal to sign in; finish the whole wizard there, since ahelpa never types into it. The driver was verified on 3000.14.30821 (2026-11-19) and 3000.17.16 (2026-12-10). `ahelpa doctor devin` reads the version from the install path (`~/.local/share/devin/cli/_versions/<version>/bin/devin`) without running `devin`, and reports `unknown` when `~/.local/share/devin/credentials.toml` is missing.
 
 ```bash
 ahelpa launch devin --file ./task.md --project /path/to/project
@@ -11,7 +11,7 @@ ahelpa launch devin --role reviewer --file ./review.md
 
 ## Model and effort
 
-`worker` (default) and `reviewer` both launch `swe-2-flash` / `medium`, sent to devin as `--model swe-2-flash-medium` (SWE-2 Flash Medium). It is the only model the Free plan offers; Cognition's post says SWE-2 Flash is free through 2026-11-30. `advisor` is unsupported.
+`worker` (default) and `reviewer` both launch `swe-2-flash` / `medium`, sent to devin as `--model swe-2-flash-medium` (SWE-2 Flash Medium). It is the only model the Free plan offers; Cognition's post said SWE-2 Flash is free through 2026-11-30. On 2026-12-10 the Free plan still ran it (the banner read `Free plan … · 100% remaining`), but `devin models` showed list prices instead of a Free tag, so the offer may end without notice: check the startup banner or `devin models` if a launch fails. `advisor` is unsupported.
 
 Devin model IDs carry their effort, and ahelpa folds `--effort` into the ID:
 

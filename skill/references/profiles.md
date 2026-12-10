@@ -243,7 +243,7 @@ Uses the Pi harness with `magpie/tokener/stealth-amber` / `high` for both `worke
 
 ## devin
 
-Uses Devin CLI with `swe-2-flash` / `medium` (sent as `swe-2-flash-medium`) for both `worker` and `reviewer`, through a Devin account. On the Free plan this is the only model offered, and Cognition's post says SWE-2 Flash is free through 2026-11-30. Observation status (2026-11-19): only the integration spike and the closure gate, which are tiny tasks. No real helper work yet; the entries below are what those runs showed, not rates.
+Uses Devin CLI with `swe-2-flash` / `medium` (sent as `swe-2-flash-medium`) for both `worker` and `reviewer`, through a Devin account. On the Free plan this is the only model offered, and Cognition's post said SWE-2 Flash is free through 2026-11-30; on 2026-12-10 a launch on the Free plan still worked, while `devin models` showed list prices instead of a Free tag. Observation status (2026-11-19): only the integration spike and the closure gate, which are tiny tasks. No real helper work yet; the entries below are what those runs showed, not rates.
 
 **A low-priority option (owner's decision, 2026-11-19).** Choose it when the owner or the brief asks for it, or when the helpers above are unavailable or out of quota for a small, low-stakes task. Never pick it by default.
 

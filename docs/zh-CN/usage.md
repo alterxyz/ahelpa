@@ -111,7 +111,7 @@ Vibe 自己的 TUI 在 tmux 里运行，`tmux attach` 能看到它，按 Esc 只
 
 **Devin**
 
-先在终端里运行一次 `devin setup` 并完成向导，再运行 `ahelpa doctor devin`，然后用 `ahelpa launch devin --file ./task.md --project /path/to/project` 启动。测试版本为 3000.14.30821。`worker`（默认）和 `reviewer` 都选用 `swe-2-flash`／`medium`，devin 收到的是 `swe-2-flash-medium`，即 Free 套餐的唯一模型（按 Cognition 说法免费到 2026-11-30）。模型 ID 自带 effort：`--model swe-2-flash --effort high` 得到 `swe-2-flash-high`，带后缀的 `--model` 须配相同的 `--effort`。
+先在终端里运行一次 `devin setup` 并完成向导，再运行 `ahelpa doctor devin`，然后用 `ahelpa launch devin --file ./task.md --project /path/to/project` 启动。测试版本为 3000.17.16。`worker`（默认）和 `reviewer` 都选用 `swe-2-flash`／`medium`，devin 收到的是 `swe-2-flash-medium`，即 Free 套餐的唯一模型（Cognition 公告写免费到 2026-11-30；2026-12-10 Free 套餐仍能跑它，只是 `devin models` 改为显示标价、不再标 Free）。模型 ID 自带 effort：`--model swe-2-flash --effort high` 得到 `swe-2-flash-high`，带后缀的 `--model` 须配相同的 `--effort`。
 
 Devin 自己的 TUI 在 tmux 里运行，带 `--permission-mode dangerous` 和 `--respect-workspace-trust false`（仅本次运行）；ahelpa 不写任何 Devin 配置。`C-c` 停止当前回合及其工具，会话保留。**回合中途 kill helper 前，先用 `interrupt`：** Devin 把每个工具跑在它自己独立的会话里，关掉 tmux 并不会停掉它。退出时 devin 打印会话名，`resume` 用 `-r` 传回；未知名称会被拒绝。拒绝 `advisor`、`--safe` 和运行时模型切换。详见 [Devin 接入说明](../../skill/references/devin.md)。
 
