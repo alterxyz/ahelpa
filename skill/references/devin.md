@@ -11,7 +11,7 @@ ahelpa launch devin --role reviewer --file ./review.md
 
 ## Model and effort
 
-`worker` (default) and `reviewer` both launch `swe-2-flash` / `medium`, sent to devin as `--model swe-2-flash-medium` (SWE-2 Flash Medium). It is the only model the Free plan offers; Cognition's post says SWE-2 Flash is free through 2026-11-30, and on 2026-12-02 `devin models` still listed it as Free with no extension announced, so it may start costing money without notice. `advisor` is unsupported.
+`worker` (default) and `reviewer` both launch `swe-2-flash` / `medium`, sent to devin as `--model swe-2-flash-medium` (SWE-2 Flash Medium). It is the only model the Free plan offers; Cognition's post said SWE-2 Flash is free through 2026-11-30. On 2026-12-10 the Free plan still ran it (the banner read `Free plan … · 100% remaining`), but `devin models` showed list prices instead of a Free tag, so the offer may end without notice: check the startup banner or `devin models` if a launch fails. `advisor` is unsupported.
 
 Devin model IDs carry their effort, and ahelpa folds `--effort` into the ID:
 
