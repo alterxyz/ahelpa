@@ -141,6 +141,37 @@ test("devin resume needs the old conversation on screen and reads the name print
   const io = runtime([]); await driver.gracefulExit("test", io); expect(io.sent).toEqual(["/exit"]);
 });
 
+// Devin CLI 3000.17.16 in an 80x24 pane (2026-12-10): every line of a submitted
+// message starts with "│ ", and the status line may carry more after the hint.
+const banner17 = banner.replace("v3000.14.30821", "v3000.17.16");
+const turn17 = (task = "a") => `│ Please read and complete the task described in /tmp/runtime/task-${task}.md.\n│ Use /tmp/r as your result directory. When you are finished, output\n│ [AHELPA:DONE]\n│ on its own line. If you are stuck, output [AHELPA:NEED_HELP] on its own line.\n\n`;
+const answered17 = (task = "a", signal = "[AHELPA:DONE]") => `${turn17(task)} ✓ Read ./task-${task}.md · 2 lines\n ✓ Wrote ./r/summary.md +1\n\n Finished.\n\n ${signal}\n\n`;
+const done17 = (task = "a") => banner17 + answered17(task) + idle(titled);
+
+test("devin 3000.17: a turn is the latest │ echo, and the status line may go on after the hint", async () => {
+  expect(driver.detectOutcome(done17())).toEqual({ status: "idle", needHelpTags: null });
+  // The echo names both signals, one wrapped alone onto its own line; neither counts.
+  expect(driver.detectStatus(banner17 + turn17() + "\n" + idle())).toBe("running");
+  // A follow-up or resumed turn: the earlier signal belongs to the earlier turn.
+  const thinking = busy("⠀⢰ Thinking · 1s (esc twice to interrupt) · (13c)");
+  const followUp = banner17 + answered17("a") + turn17("b");
+  expect(driver.detectStatus(followUp + thinking)).toBe("running");
+  expect(driver.detectActivity(followUp + thinking)).toBe("working");
+  expect(driver.acceptsInput!(followUp + thinking)).toBe(false);
+  expect(driver.detectStatus(followUp + " Finished without the signal.\n\n" + idle(titled))).toBe("running");
+  expect(driver.detectOutcome(banner17 + answered17("a") + answered17("b", "[AHELPA:NEED_HELP:input]") + idle(titled)))
+    .toEqual({ status: "error", needHelpTags: ["input"] });
+  // Submission and resume find the │ echo.
+  expect(await driver.afterTaskSubmitted("test", runtime([followUp + thinking]), { beforeOutput: done17() })).toBe(true);
+  await driver.prepareForResume!("test", runtime([done17()]));
+  // An unknown name says so, then opens a new, empty conversation.
+  await expect(driver.prepareForResume!("test", runtime([`No session found matching 'nope'\n\n${banner17}${idle()}`])))
+    .rejects.toThrow("did not find the conversation");
+  const exit17 = `${banner17}${answered17()}│ /exit\n\n devin -r petalite-slug\n resumes this session · devin -r lists recent sessions\n\nbash-3.2$`;
+  expect(driver.extractResumeToken!(exit17)).toBe("petalite-slug");
+  expect(driver.acceptsInput!(exit17)).toBe(false);
+});
+
 test("devin doctor reads the version from the install path without executing devin", () => {
   const home = root();
   const release = join(home, ".local/share/devin/cli/_versions/3000.14.30821/bin");
