@@ -28,6 +28,7 @@ scripts/
   install.sh               # 公开安装脚本：release binary + global skills
   deploy-local.sh          # 安装本地 binary + 全局 hard-copy skills
   closure-gate.sh          # 端到端验证 gate
+  launch-failures.ts       # 把保存下来的启动失败屏按已知类型归类（只读）
   package-skill.ts         # Skill packaging（docs + runtime bundle）
   skill-package.ts         # Packaging helpers
 skill/

@@ -15,6 +15,7 @@ import { isTaskInstructionEcho, ORIGINAL_ASK_UNAVAILABLE, planFileHandoff, planS
 import { requireAuthorizedSession } from "../session-access";
 import { SESSION_STATUS } from "../session-lifecycle";
 import { shellEscape } from "../shell";
+import { VERSION } from "../version";
 import { deliverTurn } from "../turn-delivery";
 import { resolveLaunchProfile } from "../launch-profiles";
 import { computeTargetFingerprint, LAUNCH_FINGERPRINT_TIMEOUT_MS, parseScope } from "../evidence";
@@ -441,14 +442,24 @@ const driverRuntime: DriverRuntime = {
 };
 
 // The rollback kills tmux, which would take the only evidence of why startup
-// failed with it. Save the last screen first and name it in the error.
+// failed with it. Save the last screen first and name it in the error. Beside
+// it, <id>.json keeps what the error said and on which versions: the error
+// itself reaches only the host, and the CLI may update itself before anyone
+// reads the screen (Devin CLI did twice on 2026-12-10).
 // ponytail: one file per failed launch, never pruned; failures are rare.
-async function keepFailedLaunchScreen(sessionId: string, error: unknown): Promise<void> {
+async function keepFailedLaunchScreen(sessionId: string, error: unknown, context: { driver: AgentDriver; cwd: string; phase: "launch" | "resume" }): Promise<void> {
   try {
     const path = defaultRuntimeLayout.launchFailurePath(sessionId);
     const screen = await Tmux.capture(sessionId, 200);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, screen);
+    let cliVersion: string | null = null;
+    // Readiness checks read versions from install paths and never run the CLI.
+    try { cliVersion = context.driver.checkReadiness?.(context.cwd).version ?? null; } catch {}
+    writeFileSync(defaultRuntimeLayout.launchFailureRecordPath(sessionId), JSON.stringify({
+      sessionId, phase: context.phase, harness: context.driver.name, cliVersion, ahelpaVersion: VERSION,
+      error: error instanceof Error ? error.message : String(error), failedAt: new Date().toISOString(),
+    }, null, 2) + "\n");
     if (error instanceof Error) error.message += ` (last screen: ${path})`;
   } catch {
     // Best effort: a missing pane must not mask the launch error.
@@ -616,7 +627,7 @@ export async function executeLaunch(plan: LaunchPlan): Promise<LaunchResult> {
     // The driver already answered the Folder access screen, so Codex kept the trust whatever failed since.
     if (codexTrust && error instanceof Error) error.message += `; ${codexTrustNote(codexTrust)}`;
     if (tmuxCreated) {
-      await keepFailedLaunchScreen(plan.sessionId, error);
+      await keepFailedLaunchScreen(plan.sessionId, error, { driver: plan.driver, cwd: plan.input.projectPath, phase: "launch" });
       try { await Tmux.kill(plan.sessionId); } catch {}
     }
     if (wakeupOwned) defaultWakeup.cleanup(plan.sessionId);
@@ -825,7 +836,7 @@ export async function resume(input: ResumeInput): Promise<ResumeResult> {
   } catch (error) {
     if (codexTrust && error instanceof Error) error.message += `; ${codexTrustNote(codexTrust)}`;
     if (tmuxCreated) {
-      await keepFailedLaunchScreen(sessionId, error);
+      await keepFailedLaunchScreen(sessionId, error, { driver, cwd: projectPath, phase: "resume" });
       try { await Tmux.kill(sessionId); } catch {}
     }
     if (wakeupOwned) defaultWakeup.cleanup(sessionId);

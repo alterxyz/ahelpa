@@ -28,6 +28,7 @@ scripts/
   install.sh               # Public installer: release binary + global skills
   deploy-local.sh          # Install local binary + global hard-copy skills
   closure-gate.sh          # End-to-end verification gate
+  launch-failures.ts       # Sort kept failed-launch screens into known shapes (read-only)
   package-skill.ts         # Skill packaging (docs + runtime bundle)
   skill-package.ts         # Packaging helpers
 skill/
