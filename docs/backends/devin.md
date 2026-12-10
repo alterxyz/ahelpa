@@ -6,7 +6,7 @@ English only: a dated evidence record for agents, not a user guide. Principles a
 - **Class:** Helper backend; host-target status unverified.
 - **Verdict:** **Integrated (2026-11-19)** as public name `devin` (nickname `swe`), driven through Devin's own interactive TUI in tmux. Defaults: `swe-2-flash` / `medium` (sent as `--model swe-2-flash-medium`), the one model the Free plan offers. A low-priority option by the owner's decision (2026-11-19): not in default dispatch.
 - **Stopped at:** n/a. Floor tier plus model/effort and a verified interrupt key: no turn-end hook, no `--safe`, no runtime model switch.
-- **Version seen:** Devin CLI 3000.14.30821 (commit a09cd7f323ee), installed by `cli.devin.ai/install.sh` into `~/.local/share/devin/cli/_versions/<version>/bin/devin`, linked from `~/.local/bin/devin`.
+- **Version seen:** Devin CLI 3000.14.30821 (commit a09cd7f323ee), then 3000.17.16 (2026-12-10, see History), installed by `cli.devin.ai/install.sh` into `~/.local/share/devin/cli/_versions/<version>/bin/devin`, linked from `~/.local/bin/devin`.
 - **Re-evaluate when:** the composer, status line or exit screen changes; the Free plan or the SWE-2 Flash offer changes (the vendor's post said free through 2026-11-30; on 2026-12-10 the Free plan still ran it, while `devin models` showed list prices instead of a Free tag); Devin offers a per-launch hook or settings file; `AHELPA_GATE_DEVIN=1` fails.
 
 ## What it is
@@ -45,7 +45,7 @@ Measured 2026-11-19 on 3000.14.30821/macOS in tmux at 80x24, 120x30 and 160x45, 
 | Trust persisted | No: `--respect-workspace-trust false` for this run only |
 | Self-update | Not suppressed (user config only); documented to take effect on the next launch |
 | Model / effort | `--model <family>-<effort>`; default `swe-2-flash` / `medium`; a suffixed ID needs a matching `--effort`; no runtime switch |
-| Last verified upstream | 3000.14.30821 (2026-11-19) |
+| Last verified upstream | 3000.17.16 (2026-12-10) |
 
 ## Unverified
 
@@ -65,3 +65,4 @@ It passes every hard gate: its own TUI runs in tmux and takes keystrokes, severa
 - 2026-11-19: the owner kept the GitHub connection the setup wizard made through the `gh` CLI (see `--config` above), and set `devin` as a low-priority option.
 - 2026-11-19, after two review rounds (a dead TUI's frame read as live; a draft read as the empty composer; that frame's draft read as a signal), all fixed with tests. `AHELPA_GATE_DEVIN=1 bun run closure:gate`, run twice (the second on the release candidate): tests, typecheck, build, `claude` and `codex` passed both times; the `devin` scenario failed both times because the resumed turn stalled past the 500 s wait (see Latency). Two runs of the `devin` scenario alone, between them, passed (28 s, and 420 s with a 6.6 min first turn). Over the day the scenario passed 3 of 5 runs, each failure a service stall.
 - 2026-12-02: re-checked the offer after 2026-11-30. `devin models` on 3000.14.30821 still lists `swe-2-flash-medium` as `[262K context, Free]` (`swe-2-flash-high` and `-max` show no price tag; the `-lightning` variants are paid at $1 / 1M input). A launch with the default `swe-2-flash` / `medium` wrote `summary.md` (`ok`) and went idle. The post still reads "Free through 11/30" and no extension, end or new price was found in it or in the CLI changelog, so the Free tag may be dropped without notice. The stable channel is now v3000.16.11; this machine was not updated.
+- 2026-12-10: Devin CLI updated itself to 3000.16.11, then to 3000.17.16 between two runs on the same day. On 3000.17.16 a submitted message starts every line with `│ ` instead of `❭ ` with indented wraps, and the working status line can go on after its hint (`⠀⢰ Thinking · 1s (esc twice to interrupt) · (13c)`). With the 3000.14 reading, the closure gate's resume step failed with `devin did not find the conversation` although the conversation was redrawn, and a follow-up turn could have settled on the previous turn's signal. The driver now reads both forms. Unchanged: the composer, its placeholder, the exit hint (` devin -r petalite-slug`), resume with `-r` (context kept), and C-c. An unknown name now prints `No session found matching '<name>'` before it opens a new, empty conversation. `AHELPA_GATE_DEVIN=1`'s scenario then passed in 29 s (first task, resume with the remembered marker, interrupt and mid-turn kill).

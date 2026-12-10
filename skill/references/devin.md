@@ -2,7 +2,7 @@
 
 Public name: `devin`. Nickname `swe` uses the same profile and prefix.
 
-Devin CLI is Cognition's terminal coding agent. It is an opt-in helper: launch it by name (see [profiles](profiles.md#devin)). Install it from `cli.devin.ai` and run `devin setup` once in a terminal to sign in; finish the whole wizard there, since ahelpa never types into it. The driver was verified on 3000.14.30821 (2026-11-19). `ahelpa doctor devin` reads the version from the install path (`~/.local/share/devin/cli/_versions/<version>/bin/devin`) without running `devin`, and reports `unknown` when `~/.local/share/devin/credentials.toml` is missing.
+Devin CLI is Cognition's terminal coding agent. It is an opt-in helper: launch it by name (see [profiles](profiles.md#devin)). Install it from `cli.devin.ai` and run `devin setup` once in a terminal to sign in; finish the whole wizard there, since ahelpa never types into it. The driver was verified on 3000.14.30821 (2026-11-19) and 3000.17.16 (2026-12-10). `ahelpa doctor devin` reads the version from the install path (`~/.local/share/devin/cli/_versions/<version>/bin/devin`) without running `devin`, and reports `unknown` when `~/.local/share/devin/credentials.toml` is missing.
 
 ```bash
 ahelpa launch devin --file ./task.md --project /path/to/project
