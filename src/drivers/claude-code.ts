@@ -424,6 +424,10 @@ export const claudeCodeDriver: AgentDriver = {
     return "idle";
   },
 
+  trustPrompt(captureOutput: string): string | undefined {
+    return claudeNeedsFolderTrust(captureOutput) ? "Claude's folder trust dialog" : undefined;
+  },
+
   acceptsInput(captureOutput: string): boolean {
     const current = currentTurnOutput(captureOutput);
     if (claudeIsWorking(current) || !claudeHasInputPrompt(current)) return false;

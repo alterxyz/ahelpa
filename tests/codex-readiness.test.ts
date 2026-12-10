@@ -204,6 +204,13 @@ describe("codex readiness against live menus and history", () => {
     expect(runtime.keys).toEqual(["Escape"]);
     expect(runtime.sent).toEqual([]);
     expect(driver.acceptsInput!(table)).toBe(false);
+    // One event's toggles (Codex 0.176), reached by Enter on a row: also escaped, never typed into.
+    const toggles = "  PostToolUse hooks\n  Turn hooks on or off. Your changes are saved automatically.\n\n› [ ]  1  Checking cached mail...\n\n  Event     PostToolUse\n  Trust     Trusted\n\n  space/enter toggle · esc back";
+    const toggled = replay([toggles, prompt]);
+    expect(await driver.prepareForTask("replay", toggled)).toEqual({ codexHooksSkipped: true });
+    expect(toggled.keys).toEqual(["Escape"]);
+    expect(toggled.sent).toEqual([]);
+    expect(driver.acceptsInput!(toggles)).toBe(false);
     // Closed, with the composer below it, the table is scrollback.
     const after = replay([`${table}\n\n${prompt}`]);
     expect(await driver.prepareForTask("replay", after)).toBeUndefined();

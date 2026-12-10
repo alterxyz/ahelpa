@@ -212,6 +212,32 @@ describe("session operations", () => {
     }
   });
 
+  test("send and task never type into a trust dialog: hooks menu, hooks table, folder trust", async () => {
+    const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8").trimEnd();
+    const hooksMenu = "  Hooks need review\n  9 hooks are new or changed.\n  Hooks can run outside the sandbox after you trust them.\n\n› 1. Review hooks\n  2. Trust all and continue\n  3. Continue without trusting (hooks won't run)\n\n  enter confirm · esc skip";
+    const claudeTrust = JSON.parse(fixture("claude-trust.json"))["wide-with-source-padding"];
+    db = new StateDB(TEST_DB);
+    writeFileSync(TEST_TASK, "Next task");
+    mkdirSync(TEST_PROJECT, { recursive: true });
+    for (const [agentType, screen, shown] of [
+      ["codex", hooksMenu, "Codex's hooks review"],
+      ["codex", fixture("codex/hooks-table-0172.txt"), "Codex's hooks review"],
+      ["claude-code", claudeTrust, "Claude's folder trust dialog"],
+    ] as const) {
+      const id = `${agentType}-trust-${Math.random().toString(16).slice(2, 8)}`;
+      db.createSession({ id, parentId: "p", agentType, task: "t", ownerToken: "tok", projectPath: TEST_PROJECT });
+      db.updateStatus(id, "needs_attention");
+      mock.restore();
+      spyOn(Tmux, "capture").mockResolvedValue(screen);
+      const typed = spyOn(Tmux, "sendKeys").mockResolvedValue();
+      await expect(send(db, id, "tok", "continue with step 2")).rejects.toThrow(`Not sent: ${id} is showing ${shown}`);
+      await expect(sendTask(db, id, "tok", TEST_TASK)).rejects.toThrow("Nothing was typed");
+      expect(typed).not.toHaveBeenCalled();
+      expect(db.getSession(id)?.status).toBe("needs_attention");
+      expect(existsSync(join(TEST_PROJECT, ".ahelpa", id, "task.md"))).toBe(false);
+    }
+  });
+
   test("sendTask rejects a legacy relative project instead of writing results under the caller directory", async () => {
     db = new StateDB(TEST_DB);
     db.createSession({ id: "relative-project", parentId: "p", agentType: "codex", task: "original", ownerToken: "tok", projectPath: "." });
