@@ -16,5 +16,7 @@ for name in "${timing_bound[@]}"; do
   files+=("./tests/$name.test.ts")
 done
 
-bun test --parallel "${ignore[@]}"
-bun test --parallel "${files[@]}"
+# 20 s per test instead of bun's 5 s: git-heavy tests (worktrees, fingerprints) ran out of time with a load average
+# near 60 (2026-12-10) and their teardown then failed the next steps. Tests with their own limit keep it.
+bun test --parallel --timeout=20000 "${ignore[@]}"
+bun test --parallel --timeout=20000 "${files[@]}"
