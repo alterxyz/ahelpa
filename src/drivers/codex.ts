@@ -40,6 +40,9 @@ function codexSubmittedInstructionAnswered(beforeOutput: string, captureOutput: 
 
 // A folded draft as the latest "›" row is unsent whatever an earlier turn left on screen above it.
 function codexNeedsSubmitNudge(captureOutput: string): boolean {
+  // Never into a trust screen: Codex 0.176 can open its hooks review right after a task is submitted, and Enter
+  // there picks "1. Review hooks".
+  if (codexNeedsHooksTrustEscape(captureOutput) || codexFolderScreen(captureOutput)) return false;
   return codexPastedDraft(captureOutput)
     || (isTaskInstructionEcho(captureOutput) && !codexHasStartedTask(captureOutput));
 }
