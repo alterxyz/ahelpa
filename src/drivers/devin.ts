@@ -5,16 +5,17 @@ import { addReadiness, executableReadiness, findReadinessExecutable, isVersion, 
 import { scanSentinels } from "./sentinels";
 import type { AgentDriver, DriverRuntime, LaunchOptions, ReadinessRuntime, ResumeOptions } from "./types";
 
-export const DEVIN_TESTED_VERSION = "3000.14.30821";
+export const DEVIN_TESTED_VERSION = "3000.17.16";
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 // Devin model IDs carry their effort, sometimes followed by a speed tier
 // ("claude-opus-5-5-high-fast", "gpt-6-2-astra-high-priority", "swe-2-high-lightning").
 const SUFFIX = new RegExp(`-(${EFFORTS.join("|")})(?:-(?:fast|priority|lightning))?$`);
 
 // Devin CLI's own TUI in tmux (3000.14.30821, 2026-11-19, at 80x24, 120x30 and
-// 160x45). An inline renderer: earlier turns stay in scrollback, and the live
-// region at the bottom is a status line, the composer between two rules (the
-// top one may carry the session title at its right), then a footer.
+// 160x45; 3000.17.16, 2026-12-10, at 80x24). An inline renderer: earlier turns
+// stay in scrollback, and the live region at the bottom is a status line, the
+// composer between two rules (the top one may carry the session title at its
+// right), then a footer.
 const RULE = /^─{3,}/;
 const BOTTOM_RULE = /^─{3,}\s*$/;
 // The composer prompt sits at column 0; question-dialog options are indented ("  ❭ 1 red").
@@ -22,10 +23,12 @@ const PROMPT = /^❭/;
 // The empty composer while no turn runs. A narrower pane may cut it short with "…"
 // (unobserved; 80 columns show it whole); a draft that only starts the same way is a draft.
 const PLACEHOLDER = "Ask Devin to build features, fix bugs, or work on your code";
-// The live status line: "⢀⡄ Running tools · 6s (esc twice to interrupt)", also "Thinking".
-const WORKING = /\(esc twice to interrupt\)\s*$/;
-// A submitted turn: "❭ text" at column 0, wrapped lines indented by two spaces.
-const USER_TURN = /^❭ \S.*(?:\n {2}\S.*)*/gm;
+// The live status line: "⢀⡄ Running tools · 6s (esc twice to interrupt)", also
+// "Thinking"; 3000.17 may add more after the hint ("… (esc twice to interrupt) · (13c)").
+const WORKING = /\(esc twice to interrupt\)/;
+// A submitted turn at column 0: "❭ text" with wrapped lines indented by two spaces
+// (3000.14), or "│ text" with "│" starting every line of it (3000.17).
+const USER_TURN = /^(?:❭ \S.*(?:\n {2}\S.*)*|│ \S.*(?:\n│(?: .*)?)*)/gm;
 // devin prints one line and exits for a model it does not know or the plan excludes:
 // "Error: Unknown model: 'x'", "Error: Upgrade to Pro to access this model (...)".
 const START_ERROR = /^Error: (.+)$/m;
