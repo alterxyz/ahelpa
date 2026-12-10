@@ -11,6 +11,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "fs";
 import { tmpdir, homedir } from "os";
 import { join, resolve } from "path";
+import { Database } from "bun:sqlite";
 import { getDriver } from "../src/drivers/registry";
 import { defaultRuntimeLayout } from "../src/runtime-layout";
 
@@ -73,13 +74,27 @@ for (const name of names) {
   let nudged = 0; let failed = 0;
   for (let i = 0; i < launches; i++) {
     const launched = run([cli, "launch", name, "--task", "Write ok into summary.md, then finish.", "--project", project], env, 5 * 60_000);
-    if (launched.code !== 0) { failed++; continue; }
-    const result = JSON.parse(launched.out);
-    if (result.submitNudged) nudged++;
-    run([cli, "wait", result.sessionId, "--timeout", "300"], env, 6 * 60_000);
-    run([cli, "kill", result.sessionId, "--token", result.ownerToken], env, 60_000);
+    let result: { sessionId?: string; ownerToken?: string; submitNudged?: boolean } = {};
+    try {
+      if (launched.code !== 0) { failed++; continue; }
+      result = JSON.parse(launched.out);
+      if (result.submitNudged) nudged++;
+      run([cli, "wait", result.sessionId!, "--timeout", "300"], env, 6 * 60_000);
+    } catch {
+      failed++;
+    } finally {
+      if (result.sessionId && result.ownerToken) run([cli, "kill", result.sessionId, "--token", result.ownerToken], env, 60_000);
+    }
   }
   run([cli, "daemon", "stop"], env, 60_000);
+  // Whatever a timeout or a failed parse left behind lives in this private runtime, which the user's own ahelpa
+  // cannot see: close every helper the private state names.
+  const stateDb = join(dir, "state", "state.db");
+  if (existsSync(stateDb)) {
+    const db = new Database(stateDb, { readonly: true });
+    for (const { id } of db.prepare("select id from sessions").all() as { id: string }[]) run(["tmux", "kill-session", "-t", `=${id}`], {}, 10_000);
+    db.close();
+  }
   const failures = join(dir, "state", "launch-failures");
   const shapes: Record<string, number> = {};
   if (existsSync(failures)) {
@@ -87,11 +102,12 @@ for (const name of names) {
       shapes[row.shape] = (shapes[row.shape] ?? 0) + 1;
     }
   }
-  const entry: Entry = { version, checkedAt: new Date().toISOString(), gate: gate.code === 0 ? "pass" : "fail", launches, nudged, failed, shapes };
+  // Verified only when the gate passed and every launch did.
+  const entry: Entry = { version, checkedAt: new Date().toISOString(), gate: gate.code === 0 && failed === 0 ? "pass" : "fail", launches, nudged, failed, shapes };
   // Keep the last passing version when this one fails, so the next run checks it again.
   if (entry.gate === "pass" || !last) ledger[name] = entry;
-  lines.push(`- ${name} ${version}: gate ${entry.gate}; ${launches} launches, ${nudged} needed the extra Enter, ${failed} failed${Object.keys(shapes).length ? ` (${Object.entries(shapes).map(([k, v]) => `${k} ${v}`).join(", ")})` : ""}; evidence ${dir}`);
-  if (entry.gate === "fail") lines.push(`  last lines: ${(gate.out + gate.err).trim().split("\n").slice(-3).join(" | ").slice(0, 300)}`);
+  lines.push(`- ${name} ${version}: ${entry.gate === "pass" ? "verified" : "NOT verified"}; gate ${gate.code === 0 ? "pass" : "fail"}; ${launches} launches, ${nudged} needed the extra Enter, ${failed} failed${Object.keys(shapes).length ? ` (${Object.entries(shapes).map(([k, v]) => `${k} ${v}`).join(", ")})` : ""}; evidence ${dir}`);
+  if (gate.code !== 0) lines.push(`  last lines: ${(gate.out + gate.err).trim().split("\n").slice(-3).join(" | ").slice(0, 300)}`);
 }
 
 if (!dryRun) {
@@ -101,4 +117,4 @@ if (!dryRun) {
   writeFileSync(join(home, "drift", `${new Date().toISOString().slice(0, 10)}.md`), lines.join("\n") + "\n");
 }
 console.log(lines.join("\n"));
-process.exit(lines.some((l) => l.includes(": gate fail")) ? 1 : 0);
+process.exit(lines.some((l) => l.includes(": NOT verified")) ? 1 : 0);

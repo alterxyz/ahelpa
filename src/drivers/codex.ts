@@ -68,7 +68,13 @@ const HOOKS_TOGGLE_FOOTER = /^[^\S\n]*space\/enter toggle[^\S\n]*·[^\S\n]*esc b
 const HOOKS_TABLE_FOOTER = /^[^\S\n]*t trust all[^\S\n]*·[^\S\n]*enter review[^\S\n]*·[^\S\n]*esc close[^\S\n]*$/;
 
 export function codexNeedsHooksTrustEscape(captureOutput: string): boolean {
-  if (/Press t to trust all/i.test(captureOutput) || /Press space or enter to toggle/i.test(captureOutput)) return true;
+  // The older prompts end with their hint line. Above a composer row (a "›" row that is not a numbered option) the
+  // same words are a quote or scrollback: a helper that works on ahelpa prints them, and send/task read 80 lines.
+  const lines = captureOutput.trimEnd().split("\n");
+  const lastPrompt = lines.findLastIndex((line) => /^[^\S\n]*›/.test(line));
+  const composerBelow = lastPrompt >= 0 && !/^[^\S\n]*›[^\S\n]*\d+\.\s/.test(lines[lastPrompt]);
+  const tail = composerBelow ? "" : lines.filter((line) => line.trim()).slice(-3).join("\n");
+  if (/Press t to trust all/i.test(tail) || /Press space or enter to toggle/i.test(tail)) return true;
   const last = captureOutput.trimEnd().split("\n").at(-1) ?? "";
   if (HOOKS_TABLE_FOOTER.test(last) || HOOKS_TOGGLE_FOOTER.test(last)) return true;
   const header = [...captureOutput.matchAll(/^[^\S\n]*Hooks need review[^\S\n]*$/gm)].at(-1);
