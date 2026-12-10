@@ -271,11 +271,13 @@ async function waitForCodexInput(sessionId: string, runtime: DriverRuntime): Pro
   let trustedRoot: string | undefined;
   let hooksSkipped = false;
   let startingPolls = 0;
+  let folderLive = false;
 
   await runtime.sleep(2000);
   for (let attempt = 0; attempt < CODEX_INPUT_POLLS; attempt++) {
     await runtime.sleep(1000);
     const recentOutput = await runtime.capture(sessionId, 20);
+    folderLive = false;
     if (codexIsStarting(recentOutput)) {
       // MCP startup must not consume the "no response" budget: refund the
       // poll while the startup banner is visible, up to CODEX_STARTING_POLLS.
@@ -287,6 +289,7 @@ async function waitForCodexInput(sessionId: string, runtime: DriverRuntime): Pro
     // Hooks text below the header makes the Folder screen not live (codexFolderScreen), so the hooks check still runs then.
     const folder = codexFolderScreen(recentOutput);
     if (folder) {
+      folderLive = true;
       // Never fall through while the screen is live, whatever is highlighted: a later Enter nudge could pick row 2.
       // Accepted in every mode: helpers run with the host's permissions by design (see docs/security.md).
       if (!trustedRoot && codexFolderTrust(folder)) {
@@ -321,8 +324,13 @@ async function waitForCodexInput(sessionId: string, runtime: DriverRuntime): Pro
     }
   }
   const startupNote = startingPolls > 0 ? ` (waited ${startingPolls}s in MCP startup)` : "";
-  // Codex saved the trust when Enter was pressed, whatever happens next: say so, the rollback discards the note.
-  const trustNote = trustedRoot ? `; ${codexTrustNote(trustedRoot)}` : "";
+  // Codex saves the trust once it takes the Enter, whatever happens next: say so, the rollback discards the note.
+  // A screen still showing after the Enter means Codex did not take it (2026-12-10, Codex 0.172: the screen stayed
+  // for the whole budget and no trust was written). Enter is still pressed once only: a second one could land on
+  // whatever screen comes next, such as "1. Update now".
+  const trustNote = !trustedRoot ? ""
+    : folderLive ? `; Codex still showed its Folder access screen for ${trustedRoot} after one Enter, so it may not be trusted: run \`codex\` there once and choose Trust and continue`
+    : `; ${codexTrustNote(trustedRoot)}`;
   throw new Error(`Codex session ${sessionId} did not reach its input prompt${startupNote}${trustNote}`);
 }
 
