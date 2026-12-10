@@ -40,13 +40,13 @@ Explicit `--model` and `--effort` independently override role defaults. `claude`
 
 ## Startup timing
 
-Measured 2026-11-07 on one macOS machine, after the daemon poll fix, with each name's default role and model; `gemini`, `mistral`, `deepseek` and `deepseek-pi` were re-measured on v0.12.0, driven through their own TUIs; `glm` was measured on 2026-11-18 (Pi 1.5.2, magpie 0.1.4501; `deepseek-pi` in the same run: 1.8, 5.1, 9.4). `devin` was measured on 2026-11-19 (Devin CLI 3000.14.30821, Free plan). `kimi` was measured on 2026-11-22 (Pi 1.6.0, magpie 0.1.4674); `kimi-code` is the old `kimi` row. The task only wrote `ok` into `summary.md`. The table gives the median and range of 3 runs, in seconds from the start of `ahelpa launch`. The reference value for `launch` is 4.5 s; a name that stays above 6 s may have regressed.
+Measured 2026-11-07 on one macOS machine, after the daemon poll fix, with each name's default role and model; `gemini`, `mistral`, `deepseek` and `deepseek-pi` were re-measured on v0.12.0, driven through their own TUIs; `glm` was measured on 2026-11-18 (Pi 1.5.2, magpie 0.1.4501; `deepseek-pi` in the same run: 1.8, 5.1, 9.4). `devin` was measured on 2026-11-19 (Devin CLI 3000.14.30821, Free plan). `gemini` was measured again on 2026-12-10 on Neon (agy 1.5.28, ahelpa 0.22.2, `scripts/startup-bench.sh`; the first of three runs was the slowest). The row measured with the previous default, `gemini-4-argon` / `medium`, read 2.4 (1.9–2.4), 16.6 (16.5–18.3) and 40.8 (24.5–51.8). `kimi` was measured on 2026-11-22 (Pi 1.6.0, magpie 0.1.4674); `kimi-code` is the old `kimi` row. The task only wrote `ok` into `summary.md`. The table gives the median and range of 3 runs, in seconds from the start of `ahelpa launch`. The reference value for `launch` is 4.5 s; a name that stays above 6 s may have regressed.
 
 | Name | Default model / effort | `launch` returned | Helper wrote `summary.md` | `wait` returned |
 | --- | --- | --- | --- | --- |
 | `claude` | `claude-opus-5-5` / `xhigh` (advisor; measured with the previous default, now `claude-fable-5-2` / `medium`) | 4.3 (4.3–4.4) | 8.4 (8.0–9.7) | 12.3 (12.1–12.6) |
 | `codex` | `gpt-6-astra` / `medium` | 5.0 (4.9–5.1) | 11.8 (11.8–15.4) | 15.3 (15.3–21.4) |
-| `gemini` | `gemini-4-neon` / `medium` (measured with the previous default, `gemini-4-argon` / `medium`) | 2.4 (1.9–2.4) | 16.6 (16.5–18.3) | 40.8 (24.5–51.8) |
+| `gemini` | `gemini-4-neon` / `medium` (agy 1.5.28, 2026-12-10) | 2.4 (2.4–4.4) | 7.7 (7.6–11.2) | 10.7 (10.7–14.9) |
 | `kimi-code` | native | 2.9 (2.9–2.9) | 10.3 (10.3–14.5) | 15.3 (12.3–18.4) |
 | `mistral` | `mistral-large-4-0-3` / `high` | 4.5 (4.4–4.9) | 7.2 (6.7–10.9) | 15.3 (12.3–15.4) |
 | `deepseek` | `deepseek-v4-1-flash-1017` / `high` | 4.4 (4.4–4.4) | 10.7 (10.6–12.9) | 15.4 (12.3–18.4) |

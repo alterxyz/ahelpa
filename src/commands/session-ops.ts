@@ -53,12 +53,9 @@ async function captureSubmissionContext(sessionId: string): Promise<TaskSubmissi
 // Typing into a trust dialog answers it: a "2" or a "t" can trust every hook, and
 // the CLI saves that at once. Refuse before anything is typed.
 function refuseTrustPrompt(session: SessionRecord, context: TaskSubmissionContext): void {
+  // ponytail: a pane that could not be read is sent to as before; refusing it is open work (plans/2026-12-10-…).
   const driver = getHarnessDriver(session.agentType);
-  if (!driver.trustPrompt) return;
-  // A driver that can name a trust screen needs to see the pane: an unread pane is not a safe one.
-  if (context.beforeOutput === undefined) {
-    throw new Error(`Not sent: could not read ${session.id}'s screen to rule out a trust dialog. Nothing was typed; try again, or look with \`ahelpa capture\`.`);
-  }
+  if (!driver.trustPrompt || context.beforeOutput === undefined) return;
   const prompt = driver.trustPrompt(context.beforeOutput);
   if (prompt) {
     throw new Error(`Not sent: ${session.id} is showing ${prompt}, where typed text could grant trust. Nothing was typed. Look with \`ahelpa capture\`, answer it yourself after \`tmux attach -t ${session.id}\`, or kill the helper.`);

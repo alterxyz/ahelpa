@@ -24,7 +24,8 @@ function fakeAgy(dir: string, version = "1.5.2") {
   return file;
 }
 
-// Screens as agy 1.5.3 draws them in an 80x24 tmux pane (2026-11-07 spike).
+// Screens as agy 1.5.3 draws them in an 80x24 tmux pane (2026-11-07 spike). They are recordings
+// from the Argon era: the driver never reads the model name from the footer, so they stay as captured.
 const rule = "─".repeat(80), turnRule = "─".repeat(60);
 const idleFooter = "? for shortcuts                                             Gemini 4 Argon · low";
 const busyFooter = "esc to cancel                                               Gemini 4 Argon · low";
@@ -154,7 +155,7 @@ test("agy finds the conversation ID it prints on exit", async () => {
   expect(driver.resumeTokenAvailableAfterSubmit).toBe(false);
   expect(driver.extractResumeToken!(done())).toBeNull();
   expect(driver.extractResumeToken!(exitScreen)).toBe(id);
-  await expect(driver.switchModel("test", runtime([]), { model: "gemini-4-argon-high" })).rejects.toThrow("not supported");
+  await expect(driver.switchModel("test", runtime([]), { model: "gemini-4-neon-high" })).rejects.toThrow("not supported");
   const io = runtime([]); await driver.gracefulExit("test", io); expect(io.sent).toEqual(["/exit"]);
 });
 
