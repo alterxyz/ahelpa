@@ -37,11 +37,17 @@ v0.16.0: this is documented behavior (`docs/usage.md`: "`--after` alone records 
 
 ## 4. Claude launch: "did not expose the submitted task as a new turn"
 
-- [ ] Reproduce on v0.16.0 with a bounded loop of Claude launches and record the rate; the existing watch item in `2026-10-08-helper-contract-and-evidence.md` covers the Codex form of the same error.
+- [x] Reproduce on v0.16.0 with a bounded loop of Claude launches and record the rate; the existing watch item in `2026-10-08-helper-contract-and-evidence.md` covers the Codex form of the same error. Closed on 2026-12-10 from the kept screens instead of a loop (below): the cause is found and the one-time Enter now covers it.
 
 Observed: 2026-10-22 three Claude launches failed this way in one night (a retry succeeded); 2026-10-24/25 six more distinct sessions, some with the task bootstrap text still in the native composer, and three in a row on one task. Root cause not established: not shown to be model, quota or permission.
 
 v0.16.0 source: the error is still raised in `src/commands/launch.ts` after `afterTaskSubmitted`. The nine Claude failure screens kept in `launch-failures/` from 2026-11-02 to 2026-11-14 all show the folder-trust prompt, a different cause; the four from 2026-10-28 to 2026-11-01 were not classified. Launches were not counted, so the absence of newer instances is not evidence of a fix.
+
+2026-12-10, from the 36 Claude screens in `launch-failures/` (2026-10-22 to 2026-12-07) and 169 Claude sessions in `state.db`:
+
+- **17 screens (2026-10-22 to 11-01) are this error, all the same shape:** the task instruction sits unsent in the composer, between its two rules, and the composer shows only the instruction's end: its first visible row starts inside a result-directory path, so `Please read and complete the task described in` is out of view. The Enter was lost, and the one-time submit nudge did not fire, because it recognized our draft only by that start. Replayed through the driver, all 17 got no Enter on v0.16.0 and on v0.22.2. The nudge now also recognizes a draft that ends with the instruction's last sentence (`Tags: see the end of the task file.`), and all 17 get the Enter (`tests/claude-long-path.test.ts`, fixture `long-path-unsent.txt`). Why the Enter was lost is still not known (likely Claude Code treating the Enter as part of the typed burst); none of this shape since 2026-11-02, over about 90 Claude launches.
+- **16 screens are the folder-trust dialog** (2026-11-02 to 12-07), almost all in folders the host had just made: worktrees beside a repository, scratch folders. ahelpa never answers that dialog, by design; the skill now tells hosts to trust the repository's main checkout once (Claude Code keys trust on the repository root, and a linked worktree uses the main checkout's), rather than each new worktree.
+- 3 screens (2026-11-19) are a slow start under load (`Claude Code is still starting`, or blank), and 1 each is a usage-credits notice and a ready composer.
 
 Lead from 2026-11-19, under machine load (load average about 25–45, several sessions running suites at once): the same error appeared in tests that launch a real `claude` (`integration.test.ts` three times, the first `launch.test.ts` test once; each passed when run alone), and one `ahelpa launch codex --role reviewer` did not confirm its new turn, so its `wait` returned at once. This points at the new-turn confirmation window in `afterTaskSubmitted` being too short when the machine is busy, not at the model or the account. Not yet measured: a bounded launch loop with and without load would settle it.
 

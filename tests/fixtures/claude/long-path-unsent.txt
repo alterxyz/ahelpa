@@ -1,0 +1,19 @@
+
+ ▐▛███▛█   Claude Code v2.1.312
+▝▜██████▀  Sonnet 5.5 with high effort · Claude xxxxx
+ ▝▝   ▝▝   /…/repo · /rc
+  ⎿  SessionStart:startup says: a hook printed two lines of context at
+     startup.
+  tmux focus-events off · add 'set -g focus-events on' to ~/.tmux.conf and re…
+────────────────────────────────────────────────────────────────────────────────
+❯ /tmp/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/
+  repo/.ahelpa/claude-0123456789ab/summary.md and put
+  supporting artifacts under
+  /tmp/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/
+  repo/.ahelpa/claude-0123456789ab/artifacts. When you
+  are finished, output [AHELPA:DONE] on its own line. If you are stuck and
+  need help, output [AHELPA:NEED_HELP] on its own line. Tags: see the end of
+  the task file.
+────────────────────────────────────────────────────────────────────────────────
+   Sonnet 5.5·high │ — ctx │ master
+  ⏵⏵ bypass permissions on (shift+tab to cycle)

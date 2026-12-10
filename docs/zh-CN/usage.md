@@ -514,7 +514,7 @@ tmux capture-pane -t "$session_id" -p  # 不 attach，直接 dump pane 内容
 
 常见情况：
 
-- **Claude Code 尚未信任项目目录。** 在项目目录手动运行一次 `claude`，选择 **Yes, I trust this folder** 后重新 launch；ahelpa 不会自动接受 Claude 的工作目录信任对话框。
+- **Claude Code 尚未信任项目目录。** 在项目目录手动运行一次 `claude`，选择 **Yes, I trust this folder** 后重新 launch；ahelpa 不会自动接受 Claude 的工作目录信任对话框。Claude Code 按仓库根目录记信任，linked worktree 沿用主 checkout 的信任，所以信任一次主 checkout，旁边新建的 worktree 就都不用再问；不在仓库里时，信任一个文件夹就覆盖它的子文件夹（嵌套的仓库除外）。
 - **Claude pane 裁剪了信任对话框标签。** 不支持窄到将标签裁剪而非换行的 pane；启动或恢复前请加宽 pane。
 - **`send` 或 `task` 报 "Not sent: … is showing …"。** helper 停在一个信任界面上（Codex 的 Folder access 或 hooks 审查、Claude 的文件夹信任），在这里打字可能授予信任：一个数字或字母就能信任全部 hooks，CLI 会立即保存。ahelpa 什么都没打。先用 `ahelpa capture` 看屏，再 `tmux attach -t <id>` 自己作答，或者 kill 这个 helper。Codex 0.176 可能在任务提交后立刻弹出 hooks 审查，helper 因此进入 `needs_attention`；ahelpa 从不替你作答。
 - **Codex launch 卡在 "Folder access" 界面后失败。** ahelpa 只应答高亮项为 **Trust and continue** 的首次运行提示。受限目录变体（根目录或项目目录的 `trust_level = "untrusted"` 时出现的 "Open restricted"）和其他任何界面都不会被应答。如果错误信息写着 "Folder access was accepted for <root>"，说明 Codex 已保存该信任，失败发生在那之后。如果写的是 "still showed its Folder access screen"，信任可能没存上：在那个根目录手动运行一次 `codex` 并选择 **Trust and continue**（嵌套在别的仓库里的仓库有自己的根目录）。先读保存下来的最后一屏，再修改 `CODEX_HOME/config.toml` 中对应条目，或自己在该目录运行一次 `codex`，然后重新 launch。
