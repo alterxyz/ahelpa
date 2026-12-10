@@ -593,10 +593,12 @@ describe("peer mail second rework", () => {
       process.env.AHELPA_PARENT_ID = "a";
       mail(db, "b", false, "x" + "\\n".repeat(1024 * 1024 - 1)); db.close();
     `], { stdout: "ignore", stderr: "pipe" });
-    const timer = setTimeout(() => child.kill(), 3000);
+    // The scan takes 0.1-0.2 s; a quadratic one would take hours. 3 s failed once in 60 full-suite runs with 12
+    // workers (2026-12-10), so the bound leaves room for a loaded machine and still catches the regression.
+    const timer = setTimeout(() => child.kill(), 15000);
     try { expect(await child.exited).toBe(0); }
     finally { clearTimeout(timer); if (child.exitCode === null) child.kill(); await child.exited; }
-  }, 5000);
+  }, 20000);
 
   test("empty broadcast names launching and lineage exclusions", () => {
     session("a"); session("launching", { launchPid: process.pid }); session("child", { parentId: "a" }); caller("a");
