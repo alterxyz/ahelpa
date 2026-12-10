@@ -18,6 +18,31 @@ function screen(shown: string): DriverRuntime & { sent: string[] } {
   };
 }
 
+// The shape of 17 failed launches (Claude Code 2.1.31x, 2026-10-22 to 11-01): the
+// instruction sits unsent in the composer, which shows only its end (paths and
+// hook output replaced).
+const unsent = fixture("long-path-unsent");
+
+describe("claude driver: an unsent instruction whose start scrolled out of the composer", () => {
+  test("gets one Enter, then counts once work shows", async () => {
+    const shown = [unsent, unsent, submitted];
+    const runtime = { ...screen(unsent), async capture() { return shown.shift() ?? submitted; } };
+    expect(await driver.afterTaskSubmitted("s", runtime, { beforeOutput: before })).toBe(true);
+    expect(runtime.sent).toEqual([""]);
+  });
+
+  test("gets no Enter when the draft goes on past the last sentence, or work already shows", async () => {
+    for (const shown of [
+      unsent.replace("  the task file.", "  the task file. Also check the README."),
+      unsent.replace("  ⏵⏵ bypass", "✢ Working… (3s · esc to interrupt)\n  ⏵⏵ bypass"),
+    ]) {
+      const runtime = screen(shown);
+      await driver.afterTaskSubmitted("s", runtime, { beforeOutput: before });
+      expect(runtime.sent).toEqual([]);
+    }
+  });
+});
+
 describe("claude driver: a task whose ❯ row wrapped off the pane", () => {
   test("the fixture really has no ❯ task row, only the instruction's tail with work below it", () => {
     expect(submitted).not.toMatch(/^❯ Please read/m);

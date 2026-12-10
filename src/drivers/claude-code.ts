@@ -45,7 +45,13 @@ function claudeNeedsSubmitNudge(captureOutput: string): boolean {
     || /^[^\S\r\n]*[·●✢✽✶✻✳*][^\S\r\n]+\S[^\r\n]*?\.{1,3}(?:[^\S\r\n]+\(|[^\S\r\n]*$)/mu.test(current)
     || /^[^\S\r\n]*\S[^\r\n]*?(?:…|\.{3})(?:[^\S\r\n]+(?:\([^\r\n]*|\d+ in background))?[^\S\r\n]*$/mu.test(current)
     || /^[^\S\r\n]*[^\s./]+\.{1,2}(?:[^\S\r\n]+\d+ in background)?[^\S\r\n]*$/mu.test(current);
-  return draft.startsWith(TASK_INSTRUCTION_PREFIX.replace(/\s/gu, ""))
+  // A long instruction wraps past the composer's height, and the composer then
+  // shows only its end: its last sentence closing the draft marks it as ours too.
+  // 17 Claude launches failed this way (2026-10-22 to 11-01): the Enter was lost
+  // and the draft's start had scrolled out of view, so no nudge was sent.
+  const ours = draft.startsWith(TASK_INSTRUCTION_PREFIX.replace(/\s/gu, ""))
+    || draft.endsWith(TASK_INSTRUCTION_SUFFIX.replace(/\s/gu, ""));
+  return ours
     && !mayBeRunning
     && detectSentinelStatus(current) === "running";
 }
