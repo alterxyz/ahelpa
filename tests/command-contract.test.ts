@@ -66,8 +66,11 @@ describe("command contract", () => {
     expect(text).toContain("gpt-5.6-sol (effort: low, medium, high, xhigh, max, ultra; default: low)");
     expect(text).toContain("gpt-5.6-terra (effort: low, medium, high, xhigh, max, ultra; default: medium)");
     expect(text).toContain("gpt-5.6-luna (effort: low, medium, high, xhigh, max; default: medium)");
-    expect(text).toContain("gpt-5.5 (effort: low, medium, high, xhigh; default: medium)");
-    expect(text).toContain("gpt-5.2 (effort: low, medium, high, xhigh; default: medium)");
+    expect(text).toContain("gpt-6.3-astra (effort: low, medium, high, xhigh, max, ultra, persistent; default: medium)");
+    expect(text).toContain("gpt-6-luna (effort: low, medium, high, xhigh, max; default: medium)");
+    // No longer offered by Codex 0.177.3 (2026-12-12); --model still passes them through.
+    expect(text).not.toContain("gpt-5.5 (");
+    expect(text).not.toContain("gpt-5.2 (");
     expect(text).not.toContain("gpt-5.3-codex-spark");
     expect(text).toContain("claude-code");
     expect(text).toContain("sonnet");
@@ -81,7 +84,7 @@ describe("command contract", () => {
     expect(text).toContain("codex");
     expect(text).toContain("gpt-5.6");
     expect(text).toContain("gpt-5.6-sol");
-    expect(text).toContain("gpt-5.4-mini");
+    expect(text).toContain("gpt-6.3-astra");
     expect(text).not.toContain("claude-code");
   });
 
