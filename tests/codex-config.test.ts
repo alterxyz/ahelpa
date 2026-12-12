@@ -375,7 +375,8 @@ describe("codex model switch menus", () => {
         expect(models.get(model)?.efforts).toEqual(["low", "medium", "high", "xhigh", "max", "ultra"]);
       }
       expect(models.get("gpt-5.6-luna")?.efforts).toEqual(["low", "medium", "high", "xhigh", "max"]);
-      expect(models.get("gpt-5.5")?.efforts).toEqual(["low", "medium", "high", "xhigh"]);
+      expect(models.get("gpt-6.3-astra")?.efforts).toEqual(["low", "medium", "high", "xhigh", "max", "ultra", "persistent"]);
+      expect(models.has("gpt-5.5")).toBe(false);
     });
   });
 });

@@ -99,7 +99,7 @@ describe("launch profiles", () => {
     const codex = getDriver("codex");
     const claude = getDriver("claude-code");
     expect(codex.modelCatalog.models.find((model) => model.name === "gpt-6.1-sol"))
-      .toMatchObject({ efforts: ["low", "medium", "high", "xhigh", "max"], defaultEffort: "medium" });
+      .toMatchObject({ efforts: ["low", "medium", "high", "xhigh", "max", "ultra"], defaultEffort: "low" });
     for (const name of ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5"]) {
       expect(claude.modelCatalog.models.find((model) => model.name === name))
         .toMatchObject({ efforts: ["low", "medium", "high", "xhigh", "max"], defaultEffort: "medium" });

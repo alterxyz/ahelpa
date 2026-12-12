@@ -257,13 +257,13 @@ ahelpa launch claude --model sonnet --task "Review this change"
 
 ## 切换运行中 helper 的模型
 
-模型目录包含 `gpt-6-astra`，支持到 `ultra` 的 effort。不同模型及本机 Codex CLI 支持的级别可能不同；运行中会话以实际 reasoning 菜单为准。
+模型目录跟随 Codex 0.177.3 为 ChatGPT 订阅列出的模型（2026-12-12），从 `gpt-6.3-astra`（effort 到 `ultra`，另有 `persistent`）到 `gpt-5.6` 系列；`ahelpa models codex` 会列出来，`--model` 也会把其他 ID 原样传过去。默认仍是 `gpt-6-astra`。不同模型及本机 Codex CLI 支持的级别可能不同；运行中会话以实际 reasoning 菜单为准。
 
 启动或恢复 Codex 时，ahelpa 会从调用方的 PATH 解析可执行文件，并在目标项目目录探测其帮助信息，最多等待一秒。helper 使用同一个绝对路径，避免登录 shell 选中不同版本。如果 CLI 声明支持 `--no-daemon`，就加上该参数，让 helper 的工作随其 tmux 进程一起结束。旧版 CLI 或探测失败时沿用原来的参数；如果只有登录 shell 能找到 Codex，就继续按命令名启动，不加新参数。这里指 Codex 的共享服务，ahelpa 自己的监控 daemon 不受影响。
 
 ```bash
 ahelpa model "$session_id" --to sonnet --token "$token"
-ahelpa model "$session_id" --to gpt-5.4 --effort xhigh --token "$token"
+ahelpa model "$session_id" --to gpt-6.3-astra --effort xhigh --token "$token"
 ```
 
 Helper 必须停在可输入的 idle prompt。Claude Code 只切当前 session。Codex 会走自己的 `/model` TUI，而该 TUI 会写入 Codex config；ahelpa 默认在当前 session 切换后恢复原 config。检测到无关配置变化时，会保留当前文件并报告未能恢复默认值。需要保留 Codex 新默认模型时，加 `--persist`。成功切换会更新 `resume` 沿用的模型和显式 effort；省略 effort 时，恢复的 CLI 自行选择默认值。

@@ -346,6 +346,8 @@ async function waitForCodexInput(sessionId: string, runtime: DriverRuntime): Pro
 const CODEX_EFFORTS = ["low", "medium", "high", "xhigh"] as const;
 const CODEX_MAX_EFFORTS = [...CODEX_EFFORTS, "max"] as const;
 const CODEX_ULTRA_EFFORTS = [...CODEX_MAX_EFFORTS, "ultra"] as const;
+// GPT-6.3-Astra adds "persistent" (Codex 0.177.3 model list, 2026-12-12).
+const CODEX_PERSISTENT_EFFORTS = [...CODEX_ULTRA_EFFORTS, "persistent"] as const;
 const CODEX_MODEL_ALIASES: Readonly<Record<string, string>> = {
   "gpt-5.6": "gpt-5.6-sol",
 };
@@ -451,19 +453,23 @@ export const codexDriver: AgentDriver = {
     },
   },
   resumeTokenAvailableAfterSubmit: false,
+  // The models Codex 0.177.3 lists for a ChatGPT subscription (models_cache.json, 2026-12-12), newest first, with
+  // Codex's own default effort; --model passes any other ID through.
   modelCatalog: {
     models: [
-      { name: "gpt-6.1-sol", efforts: CODEX_MAX_EFFORTS, defaultEffort: "medium" },
+      { name: "gpt-6.3-astra", efforts: CODEX_PERSISTENT_EFFORTS, defaultEffort: "medium" },
+      { name: "gpt-6.2-sol", efforts: CODEX_ULTRA_EFFORTS, defaultEffort: "low" },
+      { name: "gpt-6.2-astra", efforts: CODEX_ULTRA_EFFORTS, defaultEffort: "low" },
+      { name: "gpt-6.1-terra", efforts: CODEX_ULTRA_EFFORTS, defaultEffort: "low" },
+      { name: "gpt-6.1-sol", efforts: CODEX_ULTRA_EFFORTS, defaultEffort: "low" },
       { name: "gpt-6-astra", efforts: CODEX_ULTRA_EFFORTS, defaultEffort: "medium" },
+      { name: "gpt-6-sol", efforts: CODEX_ULTRA_EFFORTS, defaultEffort: "medium" },
+      { name: "gpt-6-luna", efforts: CODEX_MAX_EFFORTS, defaultEffort: "medium" },
       { name: "gpt-5.6", efforts: CODEX_ULTRA_EFFORTS, defaultEffort: "low" },
       { name: "gpt-5.6-sol", efforts: CODEX_ULTRA_EFFORTS, defaultEffort: "low" },
       { name: "gpt-5.6-terra", efforts: CODEX_ULTRA_EFFORTS, defaultEffort: "medium" },
       { name: "gpt-5.6-luna", efforts: CODEX_MAX_EFFORTS, defaultEffort: "medium" },
-      { name: "gpt-5.5", efforts: CODEX_EFFORTS, defaultEffort: "medium" },
-      { name: "gpt-5.4", efforts: CODEX_EFFORTS, defaultEffort: "medium" },
-      { name: "gpt-5.4-mini", efforts: CODEX_EFFORTS, defaultEffort: "medium" },
-      { name: "gpt-5.2", efforts: CODEX_EFFORTS, defaultEffort: "medium" },
-      { name: "codex-auto-review", efforts: CODEX_EFFORTS, defaultEffort: "medium" },
+      { name: "codex-auto-review", efforts: CODEX_MAX_EFFORTS, defaultEffort: "medium" },
     ],
   },
 

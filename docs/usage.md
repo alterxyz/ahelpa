@@ -256,13 +256,13 @@ ahelpa launch claude --model sonnet --task "Review this change"
 
 ## Switch a Running Helper Model
 
-The catalog includes `gpt-6-astra`, with effort levels through `ultra`. Supported levels vary by model and the installed Codex CLI; a running session's reasoning menu determines which levels can be selected.
+The catalog follows the models Codex 0.177.3 lists for a ChatGPT subscription (2026-12-12), from `gpt-6.3-astra` (efforts through `ultra`, plus `persistent`) down to the `gpt-5.6` family; `ahelpa models codex` prints it, and `--model` passes any other ID through. The default stays `gpt-6-astra`. Supported levels vary by model and the installed Codex CLI; a running session's reasoning menu determines which levels can be selected.
 
 For Codex launch and resume, ahelpa resolves the executable from the caller's PATH and probes its help in the target project with a one-second limit. It uses that same absolute executable for the helper, so a login shell cannot select a different Codex version. If `--no-daemon` is advertised, it adds that flag so the helper's work stays within its tmux process lifecycle. Older CLIs and failed probes retain the previous flags; if Codex is available only in the login shell, ahelpa uses its command name without the new flag. This concerns Codex's shared server; ahelpa's own monitoring daemon is unchanged.
 
 ```bash
 ahelpa model "$session_id" --to sonnet --token "$token"
-ahelpa model "$session_id" --to gpt-5.4 --effort xhigh --token "$token"
+ahelpa model "$session_id" --to gpt-6.3-astra --effort xhigh --token "$token"
 ```
 
 The helper must be idle at its input prompt. Claude Code switches the current session only. Codex uses its `/model` TUI, which writes the Codex config; ahelpa restores the previous config by default after the running session changes. If unrelated config changes are detected, it preserves the current file and reports that defaults could not be restored. Add `--persist` when you want Codex's new model to remain the default. Successful switches update the model and explicit effort that `resume` reuses; omitting effort lets the resumed CLI choose its default.
