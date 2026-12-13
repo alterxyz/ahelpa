@@ -7,7 +7,7 @@ Public names belong to ahelpa. A public name and its nicknames point to a harnes
 | Public name | Nicknames | Harness / stored ID | Default model / effort | Route | Prerequisites | Fallback policy |
 | --- | --- | --- | --- | --- | --- | --- |
 | `claude` | `claude-code` | Claude Code / `claude-code` | advisor: `claude-fable-5-2` / `medium`; reviewer: `claude-fable-5-2` / `high`; worker: `claude-sonnet-5-5` / `high` | Claude subscription | `claude` on PATH; sign in and trust the project interactively before launch | Repair subscription/login or project trust first; the host chooses another helper if needed. |
-| `codex` | `gpt` | OpenAI Codex CLI / `codex` | worker/reviewer: `gpt-6-astra` / `medium` | ChatGPT subscription | `codex` on PATH and signed in | Restore login or wait for capacity/quota; the host chooses another helper if needed. |
+| `codex` | `gpt` | OpenAI Codex CLI / `codex` | worker/reviewer: `gpt-6.3-astra` / `medium` | ChatGPT subscription | `codex` on PATH and signed in | Restore login or wait for capacity/quota; the host chooses another helper if needed. |
 | `gemini` | `agy`, `antigravity` | Google Antigravity CLI / `agy` | worker/reviewer: `gemini-4-neon` / `medium` | Google account | `agy` ≥ 1.5.2 on PATH; sign in once | Repair Google sign-in or availability; the host chooses another helper if needed. |
 | `kimi-code` | — | Kimi Code CLI / `kimi` | Native model; no effort or role preset | Kimi subscription | Kimi Code 2.x on PATH and signed in; configured model alias if explicitly selected | Repair subscription/login or configuration; the host chooses another helper if needed. |
 | `mistral` | `vibe` | Mistral Vibe CLI / `vibe` | worker/reviewer: `mistral-large-4-0-3` / `high` | Mistral subscription via Vibe login | `vibe` ≥ 3.1.0 on PATH; signed in with access to the model | Repair Mistral login or model access; the host chooses another helper if needed. |
@@ -45,7 +45,7 @@ Measured 2026-11-07 on one macOS machine, after the daemon poll fix, with each n
 | Name | Default model / effort | `launch` returned | Helper wrote `summary.md` | `wait` returned |
 | --- | --- | --- | --- | --- |
 | `claude` | `claude-opus-5-5` / `xhigh` (advisor; measured with the previous default, now `claude-fable-5-2` / `medium`) | 4.3 (4.3–4.4) | 8.4 (8.0–9.7) | 12.3 (12.1–12.6) |
-| `codex` | `gpt-6-astra` / `medium` | 5.0 (4.9–5.1) | 11.8 (11.8–15.4) | 15.3 (15.3–21.4) |
+| `codex` | `gpt-6-astra` / `medium` (measured with the previous default, now `gpt-6.3-astra` / `medium`) | 5.0 (4.9–5.1) | 11.8 (11.8–15.4) | 15.3 (15.3–21.4) |
 | `gemini` | `gemini-4-neon` / `medium` (agy 1.5.28, 2026-12-10) | 2.4 (2.4–4.4) | 7.7 (7.6–11.2) | 10.7 (10.7–14.9) |
 | `kimi-code` | native | 2.9 (2.9–2.9) | 10.3 (10.3–14.5) | 15.3 (12.3–18.4) |
 | `mistral` | `mistral-large-4-0-3` / `high` | 4.5 (4.4–4.9) | 7.2 (6.7–10.9) | 15.3 (12.3–15.4) |

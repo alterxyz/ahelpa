@@ -16,9 +16,9 @@ describe("helper role parsing", () => {
 });
 
 describe("launch profiles", () => {
-  test("Codex defaults to a GPT-6 Astra worker at medium effort", () => {
+  test("Codex defaults to a GPT-6.3 Astra worker at medium effort", () => {
     expect(resolveLaunchProfile(getDriver("codex"), {})).toEqual({
-      role: "worker", model: "gpt-6-astra", effort: "medium",
+      role: "worker", model: "gpt-6.3-astra", effort: "medium",
     });
   });
 
@@ -62,7 +62,7 @@ describe("launch profiles", () => {
       role: "reviewer", model: "claude-fable-5-2", effort: "high",
     });
     expect(resolveLaunchProfile(getDriver("codex"), { role: "reviewer" })).toEqual({
-      role: "reviewer", model: "gpt-6-astra", effort: "medium",
+      role: "reviewer", model: "gpt-6.3-astra", effort: "medium",
     });
   });
 

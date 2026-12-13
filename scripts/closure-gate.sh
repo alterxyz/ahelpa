@@ -116,7 +116,7 @@ run_gate() (
       ;;
     codex: | codex:worker)
       expected_role="worker"
-      expected_model="gpt-6-astra"
+      expected_model="gpt-6.3-astra"
       expected_effort="medium"
       ;;
     deepseek-pi: | deepseek-pi:worker)
