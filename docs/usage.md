@@ -232,11 +232,11 @@ Choose the role first. Claude defaults to `advisor` for analysis, planning, and 
 
 | Launch | Effective defaults |
 | --- | --- |
-| `launch codex` | `worker`, `gpt-6-astra`, `medium` |
+| `launch codex` | `worker`, `gpt-6.3-astra`, `medium` |
 | `launch claude` | `advisor`, `claude-fable-5-2`, `medium` |
 | `launch claude --role worker` | `worker`, `claude-sonnet-5-5`, `high` |
 | `launch claude --role reviewer` | `reviewer`, `claude-fable-5-2`, `high` |
-| `launch codex --role reviewer` | `reviewer`, `gpt-6-astra`, `medium` |
+| `launch codex --role reviewer` | `reviewer`, `gpt-6.3-astra`, `medium` |
 
 `medium` is the default effort; use `high` when the task calls for it (the reviewer preset already does). `xhigh` is the CLI spelling for the extra-high effort; `extra` is not an accepted Claude effort value. The full Claude model IDs pin `advisor` and `reviewer` to Fable 5.2 (`claude-fable-5-2`) and `worker` to Sonnet 5.5 (`claude-sonnet-5-5`) instead of relying on provider-specific `fable`, `opus` and `sonnet` aliases. `claude-opus-5-5` stays selectable with `--model`. All three models support `high` and `xhigh`. See [Claude model configuration](https://code.claude.com/docs/en/model-config).
 
@@ -256,7 +256,7 @@ ahelpa launch claude --model sonnet --task "Review this change"
 
 ## Switch a Running Helper Model
 
-The catalog follows the models Codex 0.177.3 lists for a ChatGPT subscription (2026-12-12), from `gpt-6.3-astra` (efforts through `ultra`, plus `persistent`) down to the `gpt-5.6` family; `ahelpa models codex` prints it, and `--model` passes any other ID through. The default stays `gpt-6-astra`. Supported levels vary by model and the installed Codex CLI; a running session's reasoning menu determines which levels can be selected.
+The catalog follows the models Codex 0.177.3 lists for a ChatGPT subscription (2026-12-12), from `gpt-6.3-astra` (efforts through `ultra`, plus `persistent`) down to the `gpt-5.6` family; `ahelpa models codex` prints it, and `--model` passes any other ID through. Both Codex roles launch `gpt-6.3-astra` at `medium`; earlier releases used `gpt-6-astra`, and resume keeps whichever model a session recorded. Supported levels vary by model and the installed Codex CLI; a running session's reasoning menu determines which levels can be selected.
 
 For Codex launch and resume, ahelpa resolves the executable from the caller's PATH and probes its help in the target project with a one-second limit. It uses that same absolute executable for the helper, so a login shell cannot select a different Codex version. If `--no-daemon` is advertised, it adds that flag so the helper's work stays within its tmux process lifecycle. Older CLIs and failed probes retain the previous flags; if Codex is available only in the login shell, ahelpa uses its command name without the new flag. This concerns Codex's shared server; ahelpa's own monitoring daemon is unchanged.
 

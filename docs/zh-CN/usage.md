@@ -233,11 +233,11 @@ Codex 0.163 及更高版本在 launch 目录所在的 git 仓库根目录尚未�
 
 | 启动方式 | 实际默认值 |
 | --- | --- |
-| `launch codex` | `worker`、`gpt-6-astra`、`medium` |
+| `launch codex` | `worker`、`gpt-6.3-astra`、`medium` |
 | `launch claude` | `advisor`、`claude-fable-5-2`、`medium` |
 | `launch claude --role worker` | `worker`、`claude-sonnet-5-5`、`high` |
 | `launch claude --role reviewer` | `reviewer`、`claude-fable-5-2`、`high` |
-| `launch codex --role reviewer` | `reviewer`、`gpt-6-astra`、`medium` |
+| `launch codex --role reviewer` | `reviewer`、`gpt-6.3-astra`、`medium` |
 
 默认 effort 为 `medium`，任务需要时可用 `high`（reviewer 预设已用 `high`）。口语中的 extra-high 在 CLI 中写作 `xhigh`；`extra` 不是 Claude 接受的 effort 值。完整模型 ID 把 `advisor` 与 `reviewer` 固定为 Fable 5.2（`claude-fable-5-2`），`worker` 固定为 Sonnet 5.5（`claude-sonnet-5-5`），避免不同提供方的 `fable`、`opus`、`sonnet` 别名指向不同版本。`claude-opus-5-5` 仍可通过 `--model` 显式选择。三款模型均支持 `high`、`xhigh`。依据见 [Claude 模型配置](https://code.claude.com/docs/en/model-config)。
 
@@ -257,7 +257,7 @@ ahelpa launch claude --model sonnet --task "Review this change"
 
 ## 切换运行中 helper 的模型
 
-模型目录跟随 Codex 0.177.3 为 ChatGPT 订阅列出的模型（2026-12-12），从 `gpt-6.3-astra`（effort 到 `ultra`，另有 `persistent`）到 `gpt-5.6` 系列；`ahelpa models codex` 会列出来，`--model` 也会把其他 ID 原样传过去。默认仍是 `gpt-6-astra`。不同模型及本机 Codex CLI 支持的级别可能不同；运行中会话以实际 reasoning 菜单为准。
+模型目录跟随 Codex 0.177.3 为 ChatGPT 订阅列出的模型（2026-12-12），从 `gpt-6.3-astra`（effort 到 `ultra`，另有 `persistent`）到 `gpt-5.6` 系列；`ahelpa models codex` 会列出来，`--model` 也会把其他 ID 原样传过去。Codex 两种角色默认都用 `gpt-6.3-astra`、`medium`；更早的版本默认 `gpt-6-astra`，resume 沿用会话当时记下的模型。不同模型及本机 Codex CLI 支持的级别可能不同；运行中会话以实际 reasoning 菜单为准。
 
 启动或恢复 Codex 时，ahelpa 会从调用方的 PATH 解析可执行文件，并在目标项目目录探测其帮助信息，最多等待一秒。helper 使用同一个绝对路径，避免登录 shell 选中不同版本。如果 CLI 声明支持 `--no-daemon`，就加上该参数，让 helper 的工作随其 tmux 进程一起结束。旧版 CLI 或探测失败时沿用原来的参数；如果只有登录 shell 能找到 Codex，就继续按命令名启动，不加新参数。这里指 Codex 的共享服务，ahelpa 自己的监控 daemon 不受影响。
 
