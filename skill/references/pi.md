@@ -43,7 +43,7 @@ On 2026-12-06 Tokener did not list `tokener/kimi-k3`, and launch failed with `pr
 
 The route is the same Tokener provider in magpie as `kimi`. Prerequisites: Pi ≥ 1.4.0 and Node.js; Tokener added as a provider in magpie; Pi connected in magpie so `pi --list-models stealth` shows `magpie  tokener/stealth-amber`; magpie running. The model is MiniMax M4; Tokener serves it under the ID `stealth-amber` (magpie shows "Stealth Amber"), with reasoning, images and a 1M-token context.
 
-There is no fallback entry. When the Tokener balance runs out, Pi ends the turn with HTTP 402 `insufficient_credits` on screen and ahelpa reports `Pi: native turn failed` (observed 2026-12-06); top up or choose another helper.
+There is no fallback entry. When the Tokener balance runs out, Pi ends the turn with HTTP 402 `insufficient_credits` on screen and ahelpa reports `Pi: out of credits (402)` (since v0.22.2; observed again 2026-12-15); top up or choose another helper. On 2026-12-15 the same Tokener key answered through magpie's Anthropic endpoint (`claude-haiku-5-5`) while its chat endpoint, which serves `stealth-amber`, returned 402: a working Claude route on the account does not mean this model has credit.
 
 Verified 2026-12-06 with Pi 1.7.0: two real helper tasks through `--model magpie/tokener/stealth-amber` on the `kimi` name, each finishing with `[AHELPA:DONE]`, then a launch under this name (briefly called `amber` that day) that reached the composer with the footer `(magpie) tokener/stealth-amber • high` and worked until the balance ran out. Pi shows no dollar figure for this model, so cost is visible only on the Tokener account. Only `high` has been run; `low` and `max` come from magpie's model list.
 
