@@ -63,7 +63,7 @@ test("unknown names and models share full second-layer disclosure with host-cont
   expect(directory).toContain("cc-switch-deep-seek/deepseek-flash; effort: high");
   expect(directory).toContain("magpie/opencode-go/glm-5.3; effort: high");
   expect(directory).toContain("magpie/tokener/kimi-k3; effort: high");
-  expect(directory).toContain("magpie/tokener/stealth-amber; effort: high");
+  expect(directory).toContain("magpie/tokener/MiniMax-M2.5; effort: high");
   expect(directory).toEndWith("Use ahelpa models <name> for model options.");
   expect(renderModelsText("gpt")).toBe(renderModelsText("codex"));
   expect(renderModelsText("agy")).toBe(renderModelsText("gemini"));
@@ -76,8 +76,8 @@ test.each([
   ["pi", "cc-switch-deep-seek/deepseek-flash", "high"],
   ["glm", "magpie/opencode-go/glm-5.3", "high"],
   ["kimi", "magpie/tokener/kimi-k3", "high"],
-  ["minimax", "magpie/tokener/stealth-amber", "high"],
-  ["stealth-amber", "magpie/tokener/stealth-amber", "high"],
+  ["minimax", "magpie/tokener/MiniMax-M2.5", "high"],
+  ["stealth-amber", "magpie/tokener/MiniMax-M2.5", "high"],
 ] as const)("%s uses the agreed profiles", (name, model, effort) => {
   const driver = getDriver(name);
   for (const role of ["worker", "reviewer"] as const) {
@@ -106,6 +106,7 @@ test("public catalogs separate models while accepting other Vibe aliases", () =>
     { name: "magpie/tokener/kimi-k3", efforts: ["low", "high", "max"], defaultEffort: "high" },
   ]);
   expect(getDriver("minimax").modelCatalog.models).toEqual([
+    { name: "magpie/tokener/MiniMax-M2.5", efforts: ["low", "high", "max"], defaultEffort: "high" },
     { name: "magpie/tokener/stealth-amber", efforts: ["low", "high", "max"], defaultEffort: "high" },
   ]);
   for (const model of ["glm-5-3", "zai-glm-5-3-flash", "deepseek-v4-1-flash-1017"]) {
@@ -148,7 +149,7 @@ describe("name and harness persistence", () => {
     }
     if (name === "glm") expect(row.model).toBe("magpie/opencode-go/glm-5.3");
     if (name === "kimi") expect(row).toMatchObject({ model: "magpie/tokener/kimi-k3", effort: "high" });
-    if (name === "minimax") expect(row).toMatchObject({ model: "magpie/tokener/stealth-amber", effort: "high" });
+    if (name === "minimax") expect(row).toMatchObject({ model: "magpie/tokener/MiniMax-M2.5", effort: "high" });
     if (name === "deepseek") expect(row.model).toBe("deepseek-v4-1-flash-1017");
     if (name === "mistral") expect(row.model).toBe("mistral-large-4-0-3");
     if (name === "devin") expect(row).toMatchObject({ model: "swe-2-flash", effort: "medium" });

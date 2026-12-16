@@ -27,7 +27,7 @@ const ROUTES: Record<string, { gate: string[]; env?: Record<string, string>; fre
   glm: { ...PI_GATE("magpie/opencode-go/glm-5.3"), free: true },
   "deepseek-pi": { gate: ["deepseek-pi"], free: false },
   kimi: { ...PI_GATE("magpie/tokener/kimi-k3"), free: false },
-  minimax: { ...PI_GATE("magpie/tokener/stealth-amber"), free: false },
+  minimax: { ...PI_GATE("magpie/tokener/MiniMax-M2.5"), free: false },
 };
 
 const args = process.argv.slice(2);
