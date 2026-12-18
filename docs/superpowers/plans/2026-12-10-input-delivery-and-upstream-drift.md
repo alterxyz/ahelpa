@@ -42,10 +42,13 @@ Fixed the same night: launch escapes the hooks table and toggles; drivers name t
 - [x] Claude 2.1.332 scrolled composer (`↑ N more`) recognized by the submit nudge (`a142067`), found by the first drift-check run.
 - [x] Review fixes: older Codex hook hints count only without a composer below them; drift-check cleans its private helpers and verifies only when every launch passed (`5c9a45e`); its report names why helpers stopped (`c5e83f5`).
 
+## Done (2026-12-18)
+
+- [x] **Drift-check cadence: weekly, started by a look at versions, with no timer.** `--dry-run` reads the installed versions and launches nothing; a weekly maintenance pass runs it and re-verifies only the helpers it marks `would check`. A timer was not used: a failed check needs someone to fix a driver, so an unattended run would only leave a report. The eight days without a run (2026-12-10 to 12-18) saw Codex move 0.176 → 0.177.3 → 0.178.0, Claude Code 2.1.332 → 2.1.346, agy 1.5.28 → 1.5.32 and Pi 1.7.0 → 1.10.0.
+- [x] **Codex hooks review after a submit: not seen on 0.178.0.** With changed plugin hooks still unapproved, Codex 0.178.0 did not stop the turn at "Hooks need review". It printed `Hook failed` with `plugin contents changed; hook approval required` for each hook and carried on, so the helper ran without those hooks, as it does after the Escape at startup. The Codex gate passed and 2 of 2 launches finished, both after the extra Enter. One machine, one day: if the stop comes back, the choice left to the owner (press Escape on that menu or not) comes back with it.
+
 ## Open
 
-- [ ] **Run drift-check on a schedule.** The owner decides where (the nightly flow or the weekly upkeep list) and how often; it costs subscription and plan quota only, with the default names.
-- [ ] **Codex 0.176 hooks review after a submit.** With changed hooks untrusted, a Codex helper stops at "Hooks need review" right after its task and settles `needs_attention`. Launch escapes the same menu at startup; pressing Escape here too would keep helpers running without those hooks. The owner decides, since it decides which hooks helpers run. Until then, reviewing the hooks once in `codex` clears it.
 - [ ] **Bracketed paste as the transport** (`tmux load-buffer` + `paste-buffer -p`, then Enter once the draft shows and the screen settles). Switch a CLI only when drift-check shows its `submitNudged` or failure rate rising; Claude 2.1.332 shows none.
 - [ ] **One look-press-verify primitive for drivers** (state before, key, state after, bounded retries, a log line) to replace the per-driver one-shot flags. First user: Codex Folder access, whose Enter was once not taken.
 - [ ] **A composer check before `send`**, not only the trust-screen refusal. A contract change: hosts may use `send` to answer a helper's question. With it, decide what `send`/`task` do when the pane cannot be read: they still type (refusing broke 8 tests that have no pane, so it was backed out on 2026-12-10).
