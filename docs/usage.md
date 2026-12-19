@@ -17,7 +17,7 @@ ahelpa doctor
 ahelpa doctor codex --project /path/to/project
 ```
 
-`doctor [agent] [--project <path>]` checks all registered drivers, or one of `claude`, `codex`, `kimi-code`, `deepseek-pi`, `gemini`, `mistral`, `deepseek`, `glm`, `kimi`, `minimax`, and `devin`. The project defaults to the current directory; relative paths resolve from the caller's directory and must name an existing directory.
+`doctor [agent] [--project <path>]` checks all registered drivers, or one of `claude`, `codex`, `kimi-code`, `deepseek-pi`, `gemini`, `mistral`, `deepseek`, `glm`, `kimi`, `minimax`, `devin`, and `grok`. The project defaults to the current directory; relative paths resolve from the caller's directory and must name an existing directory.
 
 The JSON result has `project`, `tmux: {present, executable}`, and `agents` keyed by driver name. Each agent has `executable`, `version` (or `null` when unavailable), `locally_ready: true|false|"unknown"`, and `reasons: [...]`. Missing tmux or a missing agent binary makes that agent not ready. A definite blocker takes precedence over an unknown probe. A completed check exits 0 even if an agent is not ready; invalid arguments or a missing project directory exit 1. Consumers should inspect `locally_ready`; a ready agent can still list informational `reasons`.
 
@@ -29,6 +29,7 @@ The driver probes inspect local state only. Agent executables are never run, eve
 - agy reads the version string embedded in its Go binary and refuses versions older than the tested 1.5.2. It lists every distinct `agy` on `PATH` when more than one exists, naming the one that shadows the others and whether it sits inside a desktop `.app` bundle. agy keeps its sign-in in the OS keychain, which doctor does not open, so sign-in stays `unknown` until launch.
 - Vibe checks `vibe` on PATH and reads the installed `mistral-vibe` dist-info metadata, flagging versions older than the tested 3.1.0 baseline. Doctor does not read the keychain; sign-in stays `unknown` until the first turn.
 - Devin reads its version from the install path (`…/devin/cli/_versions/<version>/bin/devin`) and checks only that `~/.local/share/devin/credentials.toml` exists; without it, readiness is `unknown`.
+- Grok reads its version from the install path (`~/.grok/downloads/grok-<version>-<platform>`) and checks only that `~/.grok/auth.json` exists (`$GROK_HOME/auth.json` when `GROK_HOME` is set); without it, readiness is `unknown`.
 
 `doctor` checks the shape of local credentials and configuration, not their full validity; for example, it does not detect duplicate JWT claim keys. `locally_ready: true` means nothing locally known to block a launch. It does not validate credentials against a server, refresh tokens, check quota, or guarantee a successful model call. No model is called, no interactive session or daemon starts, and no config, tmux session, database, task file, or FIFO is created. For source-mode checks, set `BUN_RUNTIME_TRANSPILER_CACHE_PATH=0` to also disable Bun's own transpilation cache.
 
@@ -115,6 +116,12 @@ Vibe's own TUI runs in tmux, so `tmux attach` shows it and Esc stops the current
 Run `devin setup` once in a terminal and finish its wizard, run `ahelpa doctor devin`, then launch with `ahelpa launch devin --file ./task.md --project /path/to/project`. The tested version is 3000.17.16. `worker` (default) and `reviewer` both select `swe-2-flash` / `medium`, which devin receives as `swe-2-flash-medium`, the only model the Free plan offers (Cognition's post said free through 2026-11-30; on 2026-12-10 the Free plan still ran it, though `devin models` now shows list prices instead of a Free tag). Model IDs carry their effort: `--model swe-2-flash --effort high` gives `swe-2-flash-high`, and a suffixed `--model` needs a matching `--effort`.
 
 Devin's own TUI runs in tmux with `--permission-mode dangerous` and `--respect-workspace-trust false` (this run only); ahelpa writes nothing to Devin's configuration. `C-c` stops the current turn and its tool while keeping the session. **To kill a helper mid-turn, `interrupt` it first:** Devin runs each tool in a session of its own, and closing tmux does not stop it. On exit devin prints its session name, which `resume` passes back with `-r`; an unknown name is refused. `advisor`, `--safe`, and runtime model switching are refused. See [Devin setup](../skill/references/devin.md).
+
+**Grok Build**
+
+Run `grok login` once in a terminal, run `ahelpa doctor grok`, then launch with `ahelpa launch grok --file ./task.md --project /path/to/project`. The tested versions are 1.0.112 and 1.0.116. `worker` (default) and `reviewer` both select `grok-4.7` / `high`; `--model` takes an ID from `grok models` (`grok-4.7-build-fast`, `grok-4.6`, `grok-4.5`) and `--effort` takes `low`, `medium`, `high` or `xhigh`. Both go in as this session's defaults through grok's `GROK_CONFIG` overlay, because grok's own `--model` and `--reasoning-effort` save the choice as your default; the launch fails if grok's footer shows another model or effort. Usage comes out of your grok.com subscription's weekly pool.
+
+Grok's own TUI runs in tmux in its minimal view (`--minimal`), with `--always-approve`, the updater off for this process, a background service of its own, and folder trust off for this run (nothing is saved); ahelpa writes nothing to `~/.grok`. `C-c` stops the current turn and its command while keeping the session, and `kill` stops a running command too. On exit grok prints its session UUID, which `resume` passes back with `--resume`; an unknown UUID is refused. `advisor`, `--safe`, and runtime model switching are refused. See [Grok](../skill/references/grok.md).
 
 Use `--label` to tag sessions for easier identification:
 
@@ -228,7 +235,7 @@ Codex 0.163 and later ask once, before the prompt, when the git repository root 
 
 `ahelpa models` and unknown-name errors use the same complete directory: public names, nicknames, harness names, model/effort defaults, routes, prerequisites, and fallback policies. Use `ahelpa models <name>` for model options. Fallback is for the host to decide, never automatic. Database records store only the internal harness ID; resume preserves the old prefix and recorded settings.
 
-Choose the role first. Claude defaults to `advisor` for analysis, planning, and review. Use `--role worker` for implementation or other execution with a clear objective. Use `--role reviewer` for read-only adversarial review (`claude`, `codex`, `gemini`, `mistral`, `deepseek`, `deepseek-pi`, `glm`, `kimi`, `minimax`, and `devin`). All names except `claude` and `kimi-code` support `worker` and `reviewer`, and reject `advisor`, regardless of which model you explicitly choose.
+Choose the role first. Claude defaults to `advisor` for analysis, planning, and review. Use `--role worker` for implementation or other execution with a clear objective. Use `--role reviewer` for read-only adversarial review (`claude`, `codex`, `gemini`, `mistral`, `deepseek`, `deepseek-pi`, `glm`, `kimi`, `minimax`, `devin`, and `grok`). All names except `claude` and `kimi-code` support `worker` and `reviewer`, and reject `advisor`, regardless of which model you explicitly choose.
 
 | Launch | Effective defaults |
 | --- | --- |
@@ -267,7 +274,7 @@ ahelpa model "$session_id" --to gpt-6.3-astra --effort xhigh --token "$token"
 
 The helper must be idle at its input prompt. Claude Code switches the current session only. Codex uses its `/model` TUI, which writes the Codex config; ahelpa restores the previous config by default after the running session changes. If unrelated config changes are detected, it preserves the current file and reports that defaults could not be restored. Add `--persist` when you want Codex's new model to remain the default. Successful switches update the model and explicit effort that `resume` reuses; omitting effort lets the resumed CLI choose its default.
 
-Runtime `ahelpa model` switching is unsupported for `kimi-code`, `gemini`, `mistral`, `deepseek`, `deepseek-pi`, `glm`, `kimi`, `minimax`, and `devin`. Choose settings at launch.
+Runtime `ahelpa model` switching is unsupported for `kimi-code`, `gemini`, `mistral`, `deepseek`, `deepseek-pi`, `glm`, `kimi`, `minimax`, `devin`, and `grok`. Choose settings at launch.
 
 Claude Code rejects runtime `--effort` and `--persist`; set its effort at launch. Model switches require a new confirmation matching the selected model, and failures close the model menu before returning an error.
 

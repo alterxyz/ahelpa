@@ -91,13 +91,16 @@ run_gate() (
   if [ "$harness" = "kimi" ]; then agent_name="Kimi"; fi
   if [ "$harness" = "pi" ]; then agent_name="Pi"; fi
   if [ "$harness" = "devin" ]; then agent_name="Devin"; fi
-  # agy, Vibe and Pi run their own TUI in the pane; the pattern names their process.
+  if [ "$harness" = "grok" ]; then agent_name="Grok"; fi
+  # agy, Vibe, Pi, Devin and Grok run their own TUI in the pane; the pattern names their process.
   tui_process=""
   case "$harness" in
     agy) tui_process="agy" ;;
     vibe) tui_process="vibe|vibe-rs" ;;
     pi) tui_process="pi|node" ;;
     devin) tui_process="devin" ;;
+    # The installer links grok to ~/.grok/downloads/grok-<version>-<platform>.
+    grok) tui_process="grok|grok-[0-9][^ /]*" ;;
   esac
   requested_role="${2:-}"
   expected_role=""
@@ -143,6 +146,11 @@ run_gate() (
       expected_role="worker"
       expected_model="swe-2-flash"
       expected_effort="medium"
+      ;;
+    grok: | grok:worker)
+      expected_role="worker"
+      expected_model="grok-4.7"
+      expected_effort="high"
       ;;
     kimi-code:) ;;
     *) fail "Unsupported gate scenario: $agent $requested_role" ;;
@@ -481,6 +489,11 @@ run_integration_gate() (
     run_gate devin
   else
     echo "skip > devin (set AHELPA_GATE_DEVIN=1 to include)"
+  fi
+  if [ "${AHELPA_GATE_GROK:-}" = 1 ]; then
+    run_gate grok
+  else
+    echo "skip > grok (set AHELPA_GATE_GROK=1 to include)"
   fi
   # Kimi Code's live run is opt-in.
   if [ "${AHELPA_GATE_KIMI:-}" = 1 ]; then

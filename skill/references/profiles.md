@@ -271,6 +271,26 @@ Uses Devin CLI with `swe-2-flash` / `medium` (sent as `swe-2-flash-medium`) for 
 - `--model` takes a Devin model ID or family; the effort is folded into the ID (`--model swe-2-flash --effort medium` becomes `swe-2-flash-medium`). Other models (`swe-2`, `claude-opus-5-5`, …) need a paid plan; on the Free plan devin exits with `Upgrade to Pro`, and launch reports it.
 - No `--safe`, no runtime model switch, no turn-end hook.
 
+## grok
+
+Uses Grok Build (xAI's `grok`) with `grok-4.7` / `high` for both `worker` and `reviewer`, through a grok.com sign-in; usage comes out of the subscription's weekly pool, which xAI's documentation says the Grok apps share. Observation status (2026-12-18, grok 1.0.112 and 1.0.116): only the integration spike, one closure-gate run and a few live checks of `interrupt`, `send` and `kill`, all tiny tasks. No real helper work yet; the entries below are what those runs showed, not rates. Not in default dispatch: choose it when the owner or the brief asks for it.
+
+**Best at**
+- Not yet observed on real work. It followed ahelpa's task line and printed the sentinel in every turn that finished (about ten on 2026-12-18, gate and spike), and it remembered the first turn's marker after a resume.
+
+**Watch for**
+- Context cost: each turn starts at about 40k tokens on this machine, because grok loads the user's instructions, Claude-side skills and MCP servers. A trivial one-turn ping cost $0.067 by grok's own count (2026-12-18). Mind the weekly pool before fanning out.
+- Its thinking shows on screen (`┃` lines) and sometimes quotes the task; once it weighed whether a request to print an exact phrase was a jailbreak before complying. The sentinel rule ignores those lines.
+- The question tool and any other dialog end the turn `needs_attention`; attach, or kill and relaunch with the answer in the brief.
+
+**Give it**
+- What you would give `glm` or `devin`: a clear spec, a file list, `--scope`, an acceptance command in `--check`, and a stop rule.
+- Not reviews that decide shipping, and not open problems, until real observations exist.
+
+**Runtime quirks**
+- `--model` takes a grok model ID (`grok-4.7`, `grok-4.7-build-fast`, `grok-4.6`, `grok-4.5`); `--effort` is `low`, `medium`, `high` or `xhigh` (`grok-4.5` has no `xhigh`). Both apply to this session only and are checked against grok's footer at startup.
+- No `--safe`, no runtime model switch, no turn-end hook. `kill` mid-turn needs no `interrupt` first.
+
 ## Task type to helper
 
 | Task | Helper | Role | Contract emphasis |

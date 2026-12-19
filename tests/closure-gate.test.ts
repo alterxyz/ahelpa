@@ -15,7 +15,7 @@ afterAll(() => {
   for (const root of fixtureRoots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-async function runFixture(scenario: string, agent = "codex", integration = false, role = "", gateKimi = "", gatePi = "", piModel = "", piEffort = "", gateAgy = "", gateVibe = "", gateDeepseek = "", gateDevin = "") {
+async function runFixture(scenario: string, agent = "codex", integration = false, role = "", gateKimi = "", gatePi = "", piModel = "", piEffort = "", gateAgy = "", gateVibe = "", gateDeepseek = "", gateDevin = "", gateGrok = "") {
   const root = mkdtempSync(join(realpathSync(tmpdir()), "ahelpa-closure-test-"));
   fixtureRoots.push(root);
   const evidenceDir = join(root, "evidence");
@@ -47,10 +47,10 @@ switch (command) {
   case "daemon": break;
   case "launch": {
     const roleIndex = args.indexOf("--role");
-    const role = roleIndex === -1 ? (args[0] === "claude" ? "advisor" : ["codex", "deepseek-pi", "gemini", "mistral", "deepseek", "devin"].includes(args[0]) ? "worker" : null)
+    const role = roleIndex === -1 ? (args[0] === "claude" ? "advisor" : ["codex", "deepseek-pi", "gemini", "mistral", "deepseek", "devin", "grok"].includes(args[0]) ? "worker" : null)
       : args[roleIndex + 1];
     const model = args.includes("--model") ? args[args.indexOf("--model") + 1] : args[0] === "claude" ? (role === "advisor" ? "claude-fable-5-2" : "claude-sonnet-5-5")
-      : args[0] === "codex" ? "gpt-6.3-astra" : args[0] === "gemini" ? "gemini-4-neon" : args[0] === "mistral" ? "mistral-large-4-0-3" : args[0] === "deepseek" ? "deepseek-v4-1-flash-1017" : args[0] === "deepseek-pi" ? "cc-switch-deep-seek/deepseek-flash" : args[0] === "devin" ? "swe-2-flash" : null;
+      : args[0] === "codex" ? "gpt-6.3-astra" : args[0] === "gemini" ? "gemini-4-neon" : args[0] === "mistral" ? "mistral-large-4-0-3" : args[0] === "deepseek" ? "deepseek-v4-1-flash-1017" : args[0] === "deepseek-pi" ? "cc-switch-deep-seek/deepseek-flash" : args[0] === "devin" ? "swe-2-flash" : args[0] === "grok" ? "grok-4.7" : null;
     const effort = args.includes("--effort") ? args[args.indexOf("--effort") + 1] : args[0] === "claude" && role === "advisor" ? "medium" : args[0] === "kimi-code" ? null : ["codex", "gemini", "devin"].includes(args[0]) ? "medium" : "high";
     const id = args[0] + (role ? "-" + role : "") + "-fixture";
     const project = args[args.indexOf("--project") + 1];
@@ -58,7 +58,7 @@ switch (command) {
     const marker = task.match(/Remember this context marker for our next turn: ([a-f0-9-]+)\./)?.[1];
     const completionMarker = task.match(/a first line that is exactly ([^ ;]+);/)?.[1];
     sessions[id] = { id, agent: args[0], harness: ["mistral", "deepseek"].includes(args[0]) ? "vibe" : args[0] === "deepseek-pi" ? "pi" : args[0] === "kimi-code" ? "kimi" : args[0] === "claude" ? "claude-code" : args[0] === "gemini" ? "agy" : args[0], project, task, marker, role, model, effort, status: ["reaped", "missing-native-id"].includes(scenario) ? "idle" : "draining",
-      agentResumeId: scenario === "missing-native-id" || scenario === "pi-late-native-id" ? null : ["mistral", "deepseek"].includes(args[0]) ? "01234567" : ["deepseek-pi", "gemini"].includes(args[0]) ? "01234567-89ab-4cde-8012-3456789abcde" : args[0] === "devin" ? "maddening-trawler" : "session_fixture" };
+      agentResumeId: scenario === "missing-native-id" || scenario === "pi-late-native-id" ? null : ["mistral", "deepseek"].includes(args[0]) ? "01234567" : ["deepseek-pi", "gemini"].includes(args[0]) ? "01234567-89ab-4cde-8012-3456789abcde" : args[0] === "devin" ? "maddening-trawler" : args[0] === "grok" ? "01a28b6b-4712-7d03-b7b1-87eb693d7167" : "session_fixture" };
     save();
     // A linked worktree keeps its results in the main checkout and a link in the project.
     const delivery = scenario === "linked-results" ? join(root, "main", ".ahelpa", id) : join(project, ".ahelpa", id);
@@ -140,7 +140,7 @@ switch (command) {
     if (scenario === "resumed-task-failure") process.exit(2);
     const taskFile = args[args.indexOf("--file") + 1];
     session.task = readFileSync(taskFile, "utf8");
-    session.midturn = ["vibe", "agy", "pi", "devin"].includes(session.harness) && session.task.includes("sleep 120");
+    session.midturn = ["vibe", "agy", "pi", "devin", "grok"].includes(session.harness) && session.task.includes("sleep 120");
     session.status = session.midturn ? "running" : "draining";
     save();
     const delivery = join(session.project, ".ahelpa", sessionId);
@@ -173,6 +173,11 @@ if (process.argv.includes("command=")) {
   const live = sessions.find(session => session.harness === "devin" && session.status !== "dead");
   console.log("94001 1 bash\\n94002 94001 devin\\n94003 94002 /opt/devin/bin/devin");
   if (live.midturn) console.log("94004 94003 sleep");
+} else if (sessions.some(session => session.harness === "grok" && session.status !== "dead")) {
+  // Grok's TUI runs in the pane through the installer's link; mid-turn its shell tool runs below it.
+  const live = sessions.find(session => session.harness === "grok" && session.status !== "dead");
+  console.log("95001 1 bash\\n95002 95001 grok-1.0.116-macos-aarch64");
+  if (live.midturn) console.log("95003 95002 zsh\\n95004 95003 sleep");
 } else if (sessions.some(session => session.orphan)) {
   console.log("94004 1 sleep");
 } else if (sessions.some(session => session.harness === "vibe" && session.status !== "dead")) {
@@ -195,7 +200,7 @@ if (process.argv.includes("command=")) {
 }
 `, { mode: 0o755 });
     writeFileSync(join(binDir, "tmux"), `#!/usr/bin/env bash
-if [ "$1" = "list-panes" ]; then case "$3" in gemini-*|mistral-*|deepseek-worker-*|deepseek-resumed-*|deepseek-midturn-*) echo 93001 ;; devin-*) echo 94001 ;; *) echo 91001 ;; esac; exit 0; fi
+if [ "$1" = "list-panes" ]; then case "$3" in gemini-*|mistral-*|deepseek-worker-*|deepseek-resumed-*|deepseek-midturn-*) echo 93001 ;; devin-*) echo 94001 ;; grok-*) echo 95001 ;; *) echo 91001 ;; esac; exit 0; fi
 if [ "$CLOSURE_TEST_SCENARIO" = "tmux-alive" ]; then exit 0; fi
 exit 1
 `, { mode: 0o755 });
@@ -223,6 +228,7 @@ exit 1
       AHELPA_GATE_VIBE: gateVibe,
       AHELPA_GATE_DEEPSEEK: gateDeepseek,
       AHELPA_GATE_DEVIN: gateDevin,
+      AHELPA_GATE_GROK: gateGrok,
       AHELPA_GATE_POLL_SECONDS: "0",
     },
     stdout: "pipe",
@@ -345,6 +351,24 @@ describe.concurrent("closure gate", () => {
     expect(result.exitCode).toBe(0);
     expect(result.calls.filter(call => call.command === "launch").map(call => call.args[0]))
       .toEqual(["claude", "claude", "codex", "devin"]);
+  }, 30000);
+  test("grok gate checks the Grok 4.7 high default, UUID resume, context continuity, and a mid-turn kill", async () => {
+    const result = await runFixture("success", "grok");
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("pass > grok resume readiness, new turn, and context continuity");
+    expect(result.stdout).toContain("pass > grok mid-turn kill reclaims the TUI and its tool");
+    // The pane's hangup stops grok's shell tool: no interrupt before the kill.
+    expect(result.calls.filter(call => ["launch", "wait", "resume", "task", "interrupt", "kill"].includes(call.command)).map(call => call.command))
+      .toEqual(["launch", "wait", "kill", "resume", "task", "wait", "kill", "resume", "task", "kill"]);
+    expect(readFileSync(join(result.evidenceDir, "pids-grok-midturn.txt"), "utf8")).toBe("95001\n95002\n95003\n95004\n");
+  }, 20000);
+  test("grok live gate is opt-in", async () => {
+    const skipped = await runFixture("success", "codex", true);
+    expect(skipped.stdout).toContain("skip > grok (set AHELPA_GATE_GROK=1 to include)");
+    const result = await runFixture("success", "codex", true, "", "", "", "", "", "", "", "", "", "1");
+    expect(result.exitCode).toBe(0);
+    expect(result.calls.filter(call => call.command === "launch").map(call => call.args[0]))
+      .toEqual(["claude", "claude", "codex", "grok"]);
   }, 30000);
   test("gemini live gate is opt-in", async () => {
     const skipped = await runFixture("success", "codex", true);

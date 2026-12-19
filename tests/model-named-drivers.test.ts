@@ -12,7 +12,7 @@ import { defaultRuntimeLayout } from "../src/runtime-layout";
 import { defaultWakeup } from "../src/wakeup";
 import * as daemon from "../src/daemon";
 
-const names = ["claude", "codex", "gemini", "kimi-code", "mistral", "deepseek", "deepseek-pi", "glm", "kimi", "minimax", "devin"];
+const names = ["claude", "codex", "gemini", "kimi-code", "mistral", "deepseek", "deepseek-pi", "glm", "kimi", "minimax", "devin", "grok"];
 const spellings = [
   ["claude", "claude", "claude-code"], ["claude-code", "claude", "claude-code"],
   ["codex", "codex", "codex"], ["gpt", "codex", "codex"],
@@ -21,6 +21,7 @@ const spellings = [
   ["deepseek", "deepseek", "vibe"], ["deepseek-vibe", "deepseek", "vibe"],
   ["deepseek-pi", "deepseek-pi", "pi"], ["pi", "deepseek-pi", "pi"], ["glm", "glm", "pi"], ["kimi", "kimi", "pi"], ["minimax", "minimax", "pi"], ["stealth-amber", "minimax", "pi"],
   ["devin", "devin", "devin"], ["swe", "devin", "devin"],
+  ["grok", "grok", "grok"], ["grok-build", "grok", "grok"],
 ] as const;
 
 test("public names, nicknames and internal IDs resolve while first-layer listings expose only public names", () => {
@@ -153,15 +154,17 @@ describe("name and harness persistence", () => {
     if (name === "deepseek") expect(row.model).toBe("deepseek-v4-1-flash-1017");
     if (name === "mistral") expect(row.model).toBe("mistral-large-4-0-3");
     if (name === "devin") expect(row).toMatchObject({ model: "swe-2-flash", effort: "medium" });
+    if (name === "grok") expect(row).toMatchObject({ model: "grok-4.7", effort: "high" });
   });
 
   test.each([
     ["claude", "claude-code"], ["codex", "codex"], ["gemini", "agy"], ["agy", "agy"],
     ["kimi", "kimi"], ["kimi-code", "kimi"], ["mistral", "vibe"], ["deepseek", "vibe"], ["vibe", "vibe"],
-    ["deepseek-pi", "pi"], ["pi", "pi"], ["glm", "pi"], ["kimi", "pi"], ["minimax", "pi"], ["devin", "devin"],
+    ["deepseek-pi", "pi"], ["pi", "pi"], ["glm", "pi"], ["kimi", "pi"], ["minimax", "pi"], ["devin", "devin"], ["grok", "grok"],
   ])("resume keeps the %s prefix and recorded settings via harness %s", async (prefix, harness) => {
     const oldId = `${prefix}-0123456789ab`;
-    const model = harness === "pi" ? "previous-provider/previous-model" : "previous-model";
+    // grok checks the model against the models it knows; grok-4.6 is not its default.
+    const model = harness === "pi" ? "previous-provider/previous-model" : harness === "grok" ? "grok-4.6" : "previous-model";
     db.createSession({ id: oldId, parentId: "host", agentType: harness, task: "old", ownerToken: "token", projectPath: root,
       model, effort: harness === "kimi" ? undefined : "high" });
     db.updateStatus(oldId, "dead");

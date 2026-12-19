@@ -210,6 +210,8 @@ AHELPA_GATE_CLI="$HOME/.ahelpa/bin/ahelpa" bun run closure:gate
 
 `devin` 的真机 gate 通过 `AHELPA_GATE_DEVIN=1` 启用，需要 Devin CLI（在 3000.17.16 上测试），并先在终端里完成一次 `devin setup`；使用 `swe-2-flash`／`medium`，Free 套餐包含该模型。场景与 agy 和 Vibe 相同，只有一处不同：Devin 把每个工具跑在它自己独立的会话里，tmux 关闭后它仍在运行，所以回合中途那一步先 `interrupt` 再 `kill`（这是杀掉忙碌 Devin helper 的文档规定方法），然后确认记录下的进程一个不剩。Devin 的会话名（两个词，如 `artistic-learning`）在多次 resume 之间必须不变。Devin 的服务有时会让一轮卡上几分钟：2026-11-19 这个场景 5 次里失败 2 次，每次都是 resume 后的那一轮已经写好 summary，到 500 s 上限时屏幕仍显示 `Thinking`。把失败当成 driver 的问题之前，先在日志里看是不是这个画面，再重跑。
 
+`grok` 的真机 gate 通过 `AHELPA_GATE_GROK=1` 启用，需要 Grok Build（在 1.0.116 上测试），并先在终端里完成一次 `grok login`；使用 `grok-4.7`／`high`，每次运行都会用掉 grok.com 订阅的每周额度。场景与 agy 和 Vibe 相同：tmux 关闭时 grok 会停掉它的 shell 工具，所以回合中途那一步不先 `interrupt`，直接 kill。Grok 的会话 UUID 在多次 resume 之间必须不变。
+
 ## 添加 driver
 
 请先读 [Helper 后端](backends.md)。它回答一个候选到底该不该做成 driver（分类和准入漏斗）、helper 怎么接（只有一种：在 tmux 里跑它自己的 TUI）以及为什么、spike 清单，以及已评估候选的登记表。无论接不接，结论都要记进登记表。driver 是最后一步，不是第一步。
