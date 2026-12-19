@@ -6,6 +6,7 @@ import { piDriver } from "./pi";
 import { agyDriver } from "./agy";
 import { VIBE_MODEL_UNAVAILABLE, vibeDriver } from "./vibe";
 import { devinDriver } from "./devin";
+import { grokDriver } from "./grok";
 
 export const REMOVED_DSH_MESSAGE = "dsh was removed on 2026-11-06";
 
@@ -175,6 +176,14 @@ export const HELPER_NAMES: readonly HelperName[] = [
     purpose: "Low-priority option: SWE-2 Flash tasks through a Devin account.",
     harnessName: "Devin CLI", route: "Devin account (the Free plan offers swe-2-flash-medium)",
     prerequisites: "Install Devin CLI (cli.devin.ai) and sign in once with `devin setup` in a terminal.",
+    fallback: [],
+  },
+  {
+    name: "grok", aliases: ["grok-build"], harnessId: "grok",
+    driver: grokDriver,
+    purpose: "Grok tasks with Grok Build through a grok.com sign-in.",
+    harnessName: "Grok Build (xAI grok CLI)", route: "grok.com sign-in (Grok subscription usage)",
+    prerequisites: "Install Grok Build (curl -fsSL https://x.ai/cli/install.sh | bash) and sign in once with `grok login` in a terminal.",
     fallback: [],
   },
 ];

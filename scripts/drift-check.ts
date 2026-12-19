@@ -24,6 +24,7 @@ const ROUTES: Record<string, { gate: string[]; env?: Record<string, string>; fre
   mistral: { gate: ["mistral"], free: true },
   deepseek: { gate: ["deepseek"], free: true },
   devin: { gate: ["devin"], free: true },
+  grok: { gate: ["grok"], free: true },
   glm: { ...PI_GATE("magpie/opencode-go/glm-5.3"), free: true },
   "deepseek-pi": { gate: ["deepseek-pi"], free: false },
   kimi: { ...PI_GATE("magpie/tokener/kimi-k3"), free: false },
