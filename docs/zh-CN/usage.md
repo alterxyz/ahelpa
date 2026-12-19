@@ -17,7 +17,7 @@ ahelpa doctor
 ahelpa doctor codex --project /path/to/project
 ```
 
-`doctor [agent] [--project <path>]` 默认检查所有已注册 driver，也可指定 `claude`、`codex`、`kimi-code`、`deepseek-pi`、`gemini`、`mistral`、`deepseek`、`glm`、`kimi`、`minimax` 或 `devin`。项目默认为当前目录；相对路径从调用方目录解析，必须指向已存在的目录。
+`doctor [agent] [--project <path>]` 默认检查所有已注册 driver，也可指定 `claude`、`codex`、`kimi-code`、`deepseek-pi`、`gemini`、`mistral`、`deepseek`、`glm`、`kimi`、`minimax`、`devin` 或 `grok`。项目默认为当前目录；相对路径从调用方目录解析，必须指向已存在的目录。
 
 JSON 结果包含 `project`、`tmux: {present, executable}`，以及按 driver 名称组织的 `agents`。每个 agent 返回 `executable`、`version`（无法获取时为 `null`）、`locally_ready: true|false|"unknown"` 和 `reasons: [...]`。缺少 tmux 或 agent 二进制时，该 agent 未就绪；明确阻塞优先于未知状态。检查完成时退出码为 0，即使 agent 未就绪；参数无效或项目目录不存在时退出码为 1。调用方应读取 `locally_ready`；已就绪的 agent 仍可能带有仅供参考的 `reasons`。
 
@@ -29,6 +29,7 @@ JSON 结果包含 `project`、`tmux: {present, executable}`，以及按 driver �
 - agy 读取 Go 二进制里内嵌的版本串，拒绝低于测试版本 1.5.2 的版本。`PATH` 上有多个不同的 `agy` 时，逐一列出，说明哪个遮住了其他的、它是否在桌面 `.app` 包里。agy 把登录态存在系统钥匙串，doctor 不打开钥匙串，所以登录状态到启动时才确定，此前为 `unknown`。
 - Vibe 检查 PATH 中的 `vibe`，读取已安装 `mistral-vibe` 的 dist-info 元数据，标记低于测试基线 3.1.0 的版本。doctor 不读钥匙串，登录状态保持 `unknown`，在首次回合确认。
 - Devin 从安装路径（`…/devin/cli/_versions/<version>/bin/devin`）读取版本，只检查 `~/.local/share/devin/credentials.toml` 是否存在；不存在时，就绪状态为 `unknown`。
+- Grok 从安装路径（`~/.grok/downloads/grok-<version>-<platform>`）读取版本，只检查 `~/.grok/auth.json` 是否存在（设了 `GROK_HOME` 时检查 `$GROK_HOME/auth.json`）；不存在时，就绪状态为 `unknown`。
 
 `doctor` 检查本地凭据和配置的结构，不验证其完整有效性；例如，不检测 JWT claim 键的重复。`locally_ready: true` 表示未发现已知的本地启动阻塞。不会向服务器验证凭据、刷新 token、检查配额，也不保证模型调用成功。检查不调用模型、不启动交互会话或 daemon，不创建配置、tmux session、数据库、任务文件或 FIFO。源码方式运行时，可设置 `BUN_RUNTIME_TRANSPILER_CACHE_PATH=0`，同时关闭 Bun 自身的编译缓存。
 
@@ -115,6 +116,12 @@ Vibe 自己的 TUI 在 tmux 里运行，`tmux attach` 能看到它，按 Esc 只
 先在终端里运行一次 `devin setup` 并完成向导，再运行 `ahelpa doctor devin`，然后用 `ahelpa launch devin --file ./task.md --project /path/to/project` 启动。测试版本为 3000.17.16。`worker`（默认）和 `reviewer` 都选用 `swe-2-flash`／`medium`，devin 收到的是 `swe-2-flash-medium`，即 Free 套餐的唯一模型（Cognition 公告写免费到 2026-11-30；2026-12-10 Free 套餐仍能跑它，只是 `devin models` 改为显示标价、不再标 Free）。模型 ID 自带 effort：`--model swe-2-flash --effort high` 得到 `swe-2-flash-high`，带后缀的 `--model` 须配相同的 `--effort`。
 
 Devin 自己的 TUI 在 tmux 里运行，带 `--permission-mode dangerous` 和 `--respect-workspace-trust false`（仅本次运行）；ahelpa 不写任何 Devin 配置。`C-c` 停止当前回合及其工具，会话保留。**回合中途 kill helper 前，先用 `interrupt`：** Devin 把每个工具跑在它自己独立的会话里，关掉 tmux 并不会停掉它。退出时 devin 打印会话名，`resume` 用 `-r` 传回；未知名称会被拒绝。拒绝 `advisor`、`--safe` 和运行时模型切换。详见 [Devin 接入说明](../../skill/references/devin.md)。
+
+**Grok Build**
+
+先在终端里运行一次 `grok login`，再运行 `ahelpa doctor grok`，然后用 `ahelpa launch grok --file ./task.md --project /path/to/project` 启动。测试版本为 1.0.112 和 1.0.116。`worker`（默认）和 `reviewer` 都选用 `grok-4.7`／`high`；`--model` 接收 `grok models` 里的 ID（`grok-4.7-build-fast`、`grok-4.6`、`grok-4.5`），`--effort` 接收 `low`、`medium`、`high` 或 `xhigh`。两者都经 grok 的 `GROK_CONFIG` 覆盖作为本会话的默认值传入，因为 grok 自己的 `--model` 和 `--reasoning-effort` 会把选择保存成你的默认；grok 页脚显示的模型或 effort 不同时，launch 失败。用量从你的 grok.com 订阅的每周额度里扣。
+
+Grok 自己的 TUI 在 tmux 里以 minimal 视图（`--minimal`）运行，带 `--always-approve`，本进程关闭更新器，有自己的后台服务，并为本次运行关闭文件夹信任（不保存任何内容）；ahelpa 不往 `~/.grok` 写任何东西。`C-c` 停止当前回合及其命令，会话保留；`kill` 也会停掉正在运行的命令。退出时 grok 打印会话 UUID，`resume` 用 `--resume` 传回；未知 UUID 会被拒绝。拒绝 `advisor`、`--safe` 和运行时模型切换。详见 [Grok 接入说明](../../skill/references/grok.md)。
 
 用 `--label` 给 session 打标签，方便识别：
 
@@ -229,7 +236,7 @@ Codex 0.163 及更高版本在 launch 目录所在的 git 仓库根目录尚未�
 
 `ahelpa models` 和未知名字错误使用同一份完整目录：列出对外名字、小名、harness 全名、默认模型和 effort、路线、前提及回退策略。`ahelpa models <name>` 查看模型选项；回退仅供 host 决策，运行时不会自动执行。数据库只存内部 harness ID，resume 沿用旧前缀和已记录设置。
 
-先按任务选择角色。Claude 默认 `advisor`，用于分析、规划和审阅；目标明确的实现或执行任务使用 `--role worker`；只读的对抗式审阅使用 `--role reviewer`（`claude`、`codex`、`gemini`、`mistral`、`deepseek`、`deepseek-pi`、`glm`、`kimi`、`minimax` 和 `devin` 均支持）。除 `claude` 和 `kimi-code` 外的名字支持 `worker` 与 `reviewer`，拒绝 `advisor`，显式选择其他模型也不会改变这一点。
+先按任务选择角色。Claude 默认 `advisor`，用于分析、规划和审阅；目标明确的实现或执行任务使用 `--role worker`；只读的对抗式审阅使用 `--role reviewer`（`claude`、`codex`、`gemini`、`mistral`、`deepseek`、`deepseek-pi`、`glm`、`kimi`、`minimax`、`devin` 和 `grok` 均支持）。除 `claude` 和 `kimi-code` 外的名字支持 `worker` 与 `reviewer`，拒绝 `advisor`，显式选择其他模型也不会改变这一点。
 
 | 启动方式 | 实际默认值 |
 | --- | --- |
@@ -268,7 +275,7 @@ ahelpa model "$session_id" --to gpt-6.3-astra --effort xhigh --token "$token"
 
 Helper 必须停在可输入的 idle prompt。Claude Code 只切当前 session。Codex 会走自己的 `/model` TUI，而该 TUI 会写入 Codex config；ahelpa 默认在当前 session 切换后恢复原 config。检测到无关配置变化时，会保留当前文件并报告未能恢复默认值。需要保留 Codex 新默认模型时，加 `--persist`。成功切换会更新 `resume` 沿用的模型和显式 effort；省略 effort 时，恢复的 CLI 自行选择默认值。
 
-`kimi-code`、`gemini`、`mistral`、`deepseek`、`deepseek-pi`、`glm`、`kimi`、`minimax` 和 `devin` 不支持运行中的 `ahelpa model` 切换；请在 launch 时选择设置。
+`kimi-code`、`gemini`、`mistral`、`deepseek`、`deepseek-pi`、`glm`、`kimi`、`minimax`、`devin` 和 `grok` 不支持运行中的 `ahelpa model` 切换；请在 launch 时选择设置。
 
 Claude Code 会拒绝运行时的 `--effort` 和 `--persist`；effort 请在 launch 时指定。切换成功必须有匹配所选模型的新确认信息；失败时会先退出模型菜单，再返回错误。
 
