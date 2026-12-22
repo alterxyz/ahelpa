@@ -90,7 +90,7 @@ For longer tasks, use `ahelpa launch codex --file ./task.md`. Choose exactly one
 | `deepseek` | DeepSeek tasks through the subscription first. |
 | `deepseek-pi` | DeepSeek's backup when an API route is needed. |
 | `glm` | GLM tasks through the OpenCode Go plan. |
-| `kimi` | Kimi K3 tasks through Tokener. |
+| `kimi` | Kimi K3.1 Pro tasks through the OpenCode Go plan. |
 | `minimax` | MiniMax M4 tasks through Tokener. |
 | `devin` | Low-priority option: small, well-specified tasks with SWE-2 Flash through a Devin account. |
 | `grok` | Grok tasks with Grok Build through a grok.com sign-in. |
@@ -125,7 +125,7 @@ Choose roles by task: `claude` defaults to `advisor`, with `worker` for executio
 | `install-skill [--source <repo-or-path>]` | Hard-copy the global skill for Codex, Claude Code, and Kimi Code CLI targets |
 | `version` | Print the installed runtime version |
 
-`kimi-code` (Kimi Code CLI; until 2026-11-22 this was the name `kimi`, which now runs Kimi K3 on Pi) supports the normal persistent workflow, including `launch`, `wait`, `send`/`task`, `capture`, `kill`, and `resume`. ahelpa sets `KIMI_CODE_NO_AUTO_UPDATE=1` so a CLI self-update cannot interrupt the persistent tmux session. By default, do not pass `--model`; Kimi uses the default from its `config.toml`. If you do pass `--model`, it must exactly match an alias already configured there. Kimi creates its `session_*` ID after the first task message; ahelpa captures it and later reconnects with `kimi --session`. Kimi does not support `--effort` or runtime switching through `ahelpa model`. After `[AHELPA:DONE]`, `resume` is rejected while the old helper is draining; wait until `check` reports `idle` and its terminal is gone, or `kill` it explicitly, then resume. Completed and legacy dead records with a resume token remain resumable until `clean`; its launch-time `--safe` posture is inherited across resume, and `resume --safe` can safely upgrade an older default-posture record. The conversation persists through Kimi's native session ID in a new tmux session, not by keeping the original tmux session alive forever.
+`kimi-code` (Kimi Code CLI; until 2026-11-22 this was the name `kimi`, which now runs Kimi K3.1 Pro on Pi) supports the normal persistent workflow, including `launch`, `wait`, `send`/`task`, `capture`, `kill`, and `resume`. ahelpa sets `KIMI_CODE_NO_AUTO_UPDATE=1` so a CLI self-update cannot interrupt the persistent tmux session. By default, do not pass `--model`; Kimi uses the default from its `config.toml`. If you do pass `--model`, it must exactly match an alias already configured there. Kimi creates its `session_*` ID after the first task message; ahelpa captures it and later reconnects with `kimi --session`. Kimi does not support `--effort` or runtime switching through `ahelpa model`. After `[AHELPA:DONE]`, `resume` is rejected while the old helper is draining; wait until `check` reports `idle` and its terminal is gone, or `kill` it explicitly, then resume. Completed and legacy dead records with a resume token remain resumable until `clean`; its launch-time `--safe` posture is inherited across resume, and `resume --safe` can safely upgrade an older default-posture record. The conversation persists through Kimi's native session ID in a new tmux session, not by keeping the original tmux session alive forever.
 
 ## Runtime Layout
 

@@ -22,15 +22,15 @@ describe("launch profiles", () => {
     });
   });
 
-  test("Claude defaults to a Fable 5.2 advisor at medium effort", () => {
+  test("Claude defaults to an Opus 5.6 advisor at high effort", () => {
     expect(resolveLaunchProfile(getDriver("claude-code"), {})).toEqual({
-      role: "advisor", model: "claude-fable-5-2", effort: "medium",
+      role: "advisor", model: "claude-opus-5-6", effort: "high",
     });
   });
 
-  test("Claude workers use Sonnet 5.5 at high effort", () => {
+  test("Claude workers use Opus 5.6 at high effort", () => {
     expect(resolveLaunchProfile(getDriver("claude-code"), { role: "worker" })).toEqual({
-      role: "worker", model: "claude-sonnet-5-5", effort: "high",
+      role: "worker", model: "claude-opus-5-6", effort: "high",
     });
   });
 
@@ -41,13 +41,13 @@ describe("launch profiles", () => {
 
   test("an explicit model overrides only the profile model", () => {
     expect(resolveLaunchProfile(getDriver("claude-code"), { model: "custom-model" })).toEqual({
-      role: "advisor", model: "custom-model", effort: "medium",
+      role: "advisor", model: "custom-model", effort: "high",
     });
   });
 
   test("an explicit effort overrides only the selected worker effort", () => {
     expect(resolveLaunchProfile(getDriver("claude-code"), { role: "worker", effort: "low" })).toEqual({
-      role: "worker", model: "claude-sonnet-5-5", effort: "low",
+      role: "worker", model: "claude-opus-5-6", effort: "low",
     });
   });
 
@@ -59,7 +59,7 @@ describe("launch profiles", () => {
 
   test("reviewers get each driver's review preset", () => {
     expect(resolveLaunchProfile(getDriver("claude-code"), { role: "reviewer" })).toEqual({
-      role: "reviewer", model: "claude-fable-5-2", effort: "high",
+      role: "reviewer", model: "claude-opus-5-6", effort: "high",
     });
     expect(resolveLaunchProfile(getDriver("codex"), { role: "reviewer" })).toEqual({
       role: "reviewer", model: "gpt-6.3-astra", effort: "medium",
@@ -100,12 +100,12 @@ describe("launch profiles", () => {
     const claude = getDriver("claude-code");
     expect(codex.modelCatalog.models.find((model) => model.name === "gpt-6.1-sol"))
       .toMatchObject({ efforts: ["low", "medium", "high", "xhigh", "max", "ultra"], defaultEffort: "low" });
-    for (const name of ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5"]) {
+    for (const name of ["claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5"]) {
       expect(claude.modelCatalog.models.find((model) => model.name === name))
         .toMatchObject({ efforts: ["low", "medium", "high", "xhigh", "max"], defaultEffort: "medium" });
     }
     expect(resolveLaunchProfile(codex, {}).effort).toBe("medium");
-    expect(resolveLaunchProfile(claude, {}).effort).toBe("medium");
+    expect(resolveLaunchProfile(claude, {}).effort).toBe("high");
   });
 });
 

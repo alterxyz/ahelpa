@@ -60,8 +60,8 @@ Choose a helper by its public name:
 | `deepseek` | DeepSeek tasks through the subscription first. |
 | `deepseek-pi` | DeepSeek's API backup. |
 | `glm` | GLM tasks through the OpenCode Go plan. |
-| `kimi` | Kimi K3 tasks through Tokener. Until 2026-11-22 `kimi` meant Kimi Code CLI, now `kimi-code`. |
-| `minimax` | MiniMax tasks through Tokener (MiniMax-M2.5 by default). |
+| `kimi` | Kimi K3.1 Pro tasks through the OpenCode Go plan. Until 2026-11-22 `kimi` meant Kimi Code CLI, now `kimi-code`. |
+| `minimax` | MiniMax M4 tasks through the OpenCode Go plan. |
 | `devin` | Low-priority option: small, well-specified tasks with SWE-2 Flash through a Devin account. |
 | `grok` | Grok tasks with Grok Build through a grok.com sign-in. |
 

@@ -177,18 +177,18 @@ export const agyDriver: AgentDriver = {
     worker: { model: "gemini-4-neon", effort: "medium" },
     reviewer: { model: "gemini-4-neon", effort: "medium" },
   } },
-  // `agy models` on agy 1.5.13, 2026-12-07. Neon stays the default; Carbon is
-  // the alternative. Argon, 3.8 Flash and gpt-oss-120b were no longer listed.
+  // `agy models` on agy 1.6.2, 2026-12-22. Neon stays the default; Carbon is the
+  // alternative. Helium (2026-12-18) is Google's replacement for Hydrogen.
   modelCatalog: {
     models: [
       { name: "gemini-4-neon", efforts: ["low", "medium", "high", "xhigh"], defaultEffort: "medium" },
       { name: "gemini-4-carbon", efforts: ["low", "medium", "high"], defaultEffort: "medium" },
+      { name: "gemini-helium", efforts: ["low", "medium", "high", "xhigh"], defaultEffort: "medium" },
       { name: "gemini-4-hydrogen", efforts: ["low", "medium", "high", "xhigh"], defaultEffort: "medium" },
       { name: "claude-opus-5-5", efforts: ["low", "medium", "high"], defaultEffort: "medium" },
       { name: "claude-sonnet-5-5", efforts: ["low", "medium", "high"], defaultEffort: "medium" },
       { name: "gemini-pro-orchestrator-neon" },
       { name: "gemini-pro-orchestrator" },
-      { name: "gemini-pro-orchestrator-argon" },
     ],
     effortNote: "Default gemini-4-neon; gemini-4-carbon is the alternative (--model gemini-4-carbon). agy model IDs carry their effort (gemini-4-neon-high = --model gemini-4-neon --effort high); a suffixed --model needs a matching --effort. `agy models` lists what your account offers. Runtime model switching and --safe are not supported.",
   },

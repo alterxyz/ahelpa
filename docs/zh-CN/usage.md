@@ -27,7 +27,7 @@ JSON 结果包含 `project`、`tmux: {present, executable}`，以及按 driver �
 - Codex 使用与 launch 相同的二进制解析方式，检查 `CODEX_HOME`（默认 `~/.codex`）下受支持的 API key／token 认证文件结构。选中的自定义 provider 若配置 `requires_openai_auth = false`，无需 OpenAI 登录；配置了 `env_key` 时，相应环境变量必须存在。profile 选择、额外系统／项目配置层、不支持的 provider 选项、keyring／auto／ephemeral 存储，以及无法识别或读取的认证状态，在只读检查无法确认有效状态时返回 `unknown`。它还会从同一份配置读取 `[projects."<root>"].trust_level`；仓库根目录尚未被信任时，在不改变 `locally_ready` 的前提下追加 `repository root not trusted by Codex: <root> (launch accepts the prompt)`。根目录是最近的包含 `.git` 条目的祖先目录（linked worktree 对应主 checkout）；键只按真实路径精确匹配，不尝试 NFC 或符号链接写法，取第一个带 `trust_level` 的条目：先项目目录自身，再最近的 `.git` 目录（linked worktree 自己的目录），最后是根目录。根目录或项目目录被标为 `untrusted` 时，Codex 会显示 launch 不会应答的受限目录界面，此时 `locally_ready` 为 `false`。任何项目条目的 `trust_level` 若不是 `trusted` 或 `untrusted`，Codex 会拒绝加载该配置，因此报告 `unknown`（`config field types unrecognized`）。不在 git 仓库内时不报告任何内容。
 - Kimi Code 检查 `KIMI_CODE_HOME`（默认 `~/.kimi-code`）中的默认模型、provider 和本地 API key 或文件 OAuth 凭据是否存在，也识别模型环境变量覆盖。模型必须包含模型名称及正整数 `max_context_size`；provider 的 API key 与 OAuth 互斥。缺失或冲突的配置、keyring 和服务身份状态返回 `unknown`。
 - agy 读取 Go 二进制里内嵌的版本串，拒绝低于测试版本 1.5.2 的版本。`PATH` 上有多个不同的 `agy` 时，逐一列出，说明哪个遮住了其他的、它是否在桌面 `.app` 包里。agy 把登录态存在系统钥匙串，doctor 不打开钥匙串，所以登录状态到启动时才确定，此前为 `unknown`。
-- Vibe 检查 PATH 中的 `vibe`，读取已安装 `mistral-vibe` 的 dist-info 元数据，标记低于测试基线 3.1.0 的版本。doctor 不读钥匙串，登录状态保持 `unknown`，在首次回合确认。
+- Vibe 检查 PATH 中的 `vibe`，读取已安装 `mistral-vibe` 的 dist-info 元数据，标记低于测试基线 3.2.7 的版本。doctor 不读钥匙串，登录状态保持 `unknown`，在首次回合确认。
 - Devin 从安装路径（`…/devin/cli/_versions/<version>/bin/devin`）读取版本，只检查 `~/.local/share/devin/credentials.toml` 是否存在；不存在时，就绪状态为 `unknown`。
 - Grok 从安装路径（`~/.grok/downloads/grok-<version>-<platform>`）读取版本，只检查 `~/.grok/auth.json` 是否存在（设了 `GROK_HOME` 时检查 `$GROK_HOME/auth.json`）；不存在时，就绪状态为 `unknown`。
 
@@ -107,13 +107,13 @@ agy 默认为 `worker`，使用 `--model gemini-4-neon --effort medium`，agy �
 
 **Mistral / DeepSeek (Vibe)**
 
-先完成 Vibe 登录，运行 `ahelpa doctor mistral`，再用 `ahelpa launch mistral --file ./task.md --project /path/to/project` 启动。测试基线为 3.1.0。`worker`（默认）和 `reviewer` 都使用 `mistral-large-4-0-3`／`high`。`--model` 接收模型别名，`--effort off|low|medium|high|max` 通过会话专属 agent TOML 写入模型的 thinking；各模型支持的级别不同，见 `ahelpa models mistral`。
+先完成 Vibe 登录，运行 `ahelpa doctor mistral`，再用 `ahelpa launch mistral --file ./task.md --project /path/to/project` 启动。测试基线为 3.2.7。`worker`（默认）和 `reviewer` 都使用 `mistral-5-flash`／`max`。如果 Vibe 要求用 Mistral 账号登录（它正在停用旧的 API key），启动会停下并说明原因：在终端里运行一次 `vibe` 并登录即可。`--model` 接收模型别名，`--effort off|low|medium|high|max` 通过会话专属 agent TOML 写入模型的 thinking；各模型支持的级别不同，见 `ahelpa models mistral`。
 
-Vibe 自己的 TUI 在 tmux 里运行，`tmux attach` 能看到它，按 Esc 只停当前回合、会话保留。`--trust` 仅对本次调用生效；不写 Vibe 全局配置，关闭自动更新和更新检查。屏幕上的暗号决定回合状态。Vibe 退出时打印会话 ID，`resume` 用 `--resume` 传回；未知 resume ID 明确失败。拒绝 `advisor`、`--safe` 和运行时模型切换。使用 `ahelpa launch deepseek --file ./task.md` 可通过 Mistral 订阅启动 `deepseek-v4-1-flash-1017`／`high`。Vibe 启动前，pane 按会话写好完整模型定义，不依赖全局配置；订阅必须包含该模型，否则会报告模型不可用及订阅提示。`deepseek-pi` 是 API 备份，默认 `cc-switch-deep-seek/deepseek-flash`／`high`；需先在 CC-Switch 中配置 DeepSeek 并同步到 Pi。订阅模型不可用或认证失败后，由 host 决定是否回退，运行时不会自动切换路线。`glm` 与 `deepseek-pi` 使用同一个 Pi driver，走 OpenCode Go 套餐和本地 magpie 网关，默认 `magpie/opencode-go/glm-5.3`／`high`。`kimi` 也用同一个 Pi driver，经同一个 magpie 网关走 Tokener 运行 Kimi K3，默认 `magpie/tokener/kimi-k3`／`high`。`minimax`（小名 `stealth-amber`）也一样，运行 MiniMax，默认 `magpie/tokener/MiniMax-M2.5`／`high`（MiniMax M4 用 `--model magpie/tokener/stealth-amber`）；见 [Pi 接入说明](../../skill/references/pi.md)。小名、内部 harness ID 和完整回退策略见[名字目录](../../skill/references/names.md)。详见 [Vibe 接入说明](../../skill/references/vibe.md)。
+Vibe 自己的 TUI 在 tmux 里运行，`tmux attach` 能看到它，按 Esc 只停当前回合、会话保留。`--trust` 仅对本次调用生效；不写 Vibe 全局配置，关闭自动更新和更新检查。屏幕上的暗号决定回合状态。Vibe 退出时打印会话 ID，`resume` 用 `--resume` 传回；未知 resume ID 明确失败。拒绝 `advisor`、`--safe` 和运行时模型切换。使用 `ahelpa launch deepseek --file ./task.md` 可通过 Mistral 订阅启动 `deepseek-v4-1-flash-1017`／`high`。Vibe 启动前，pane 按会话写好完整模型定义，不依赖全局配置；订阅必须包含该模型，否则会报告模型不可用及订阅提示。`deepseek-pi` 是 API 备份，默认 `cc-switch-deep-seek/deepseek-flash`／`high`；需先在 CC-Switch 中配置 DeepSeek 并同步到 Pi。订阅模型不可用或认证失败后，由 host 决定是否回退，运行时不会自动切换路线。`glm` 与 `deepseek-pi` 使用同一个 Pi driver，走 OpenCode Go 套餐和本地 magpie 网关，默认 `magpie/opencode-go/glm-5.3`／`high`。`kimi` 用同一个套餐、网关和 Pi driver 运行 Kimi K3.1 Pro，默认 `magpie/opencode-go/kimi-k3.1-pro`／`high`。`minimax`（小名 `stealth-amber`）也一样，运行 MiniMax M4，默认 `magpie/opencode-go/minimax-m4`／`high`；Tokener 仍可用 `--model` 选，如 `magpie/tokener/MiniMax-M2.5`。见 [Pi 接入说明](../../skill/references/pi.md)。小名、内部 harness ID 和完整回退策略见[名字目录](../../skill/references/names.md)。详见 [Vibe 接入说明](../../skill/references/vibe.md)。
 
 **Devin**
 
-先在终端里运行一次 `devin setup` 并完成向导，再运行 `ahelpa doctor devin`，然后用 `ahelpa launch devin --file ./task.md --project /path/to/project` 启动。测试版本为 3000.17.16。`worker`（默认）和 `reviewer` 都选用 `swe-2-flash`／`medium`，devin 收到的是 `swe-2-flash-medium`，即 Free 套餐的唯一模型（Cognition 公告写免费到 2026-11-30；2026-12-10 Free 套餐仍能跑它，只是 `devin models` 改为显示标价、不再标 Free）。模型 ID 自带 effort：`--model swe-2-flash --effort high` 得到 `swe-2-flash-high`，带后缀的 `--model` 须配相同的 `--effort`。
+先在终端里运行一次 `devin setup` 并完成向导，再运行 `ahelpa doctor devin`，然后用 `ahelpa launch devin --file ./task.md --project /path/to/project` 启动。测试版本为 3000.18.2。`worker`（默认）和 `reviewer` 都选用 `swe-2-flash`／`medium`，devin 收到的是 `swe-2-flash-medium`，即 Free 套餐的唯一模型（Cognition 公告写免费到 2026-11-30；2026-12-22 Free 套餐仍能跑它，只是 `devin models` 改为显示标价、不再标 Free）。模型 ID 自带 effort：`--model swe-2-flash --effort high` 得到 `swe-2-flash-high`，带后缀的 `--model` 须配相同的 `--effort`。
 
 Devin 自己的 TUI 在 tmux 里运行，带 `--permission-mode dangerous` 和 `--respect-workspace-trust false`（仅本次运行）；ahelpa 不写任何 Devin 配置。`C-c` 停止当前回合及其工具，会话保留。**回合中途 kill helper 前，先用 `interrupt`：** Devin 把每个工具跑在它自己独立的会话里，关掉 tmux 并不会停掉它。退出时 devin 打印会话名，`resume` 用 `-r` 传回；未知名称会被拒绝。拒绝 `advisor`、`--safe` 和运行时模型切换。详见 [Devin 接入说明](../../skill/references/devin.md)。
 
@@ -241,12 +241,12 @@ Codex 0.163 及更高版本在 launch 目录所在的 git 仓库根目录尚未�
 | 启动方式 | 实际默认值 |
 | --- | --- |
 | `launch codex` | `worker`、`gpt-6.3-astra`、`medium` |
-| `launch claude` | `advisor`、`claude-fable-5-2`、`medium` |
-| `launch claude --role worker` | `worker`、`claude-sonnet-5-5`、`high` |
-| `launch claude --role reviewer` | `reviewer`、`claude-fable-5-2`、`high` |
+| `launch claude` | `advisor`、`claude-opus-5-6`、`high` |
+| `launch claude --role worker` | `worker`、`claude-opus-5-6`、`high` |
+| `launch claude --role reviewer` | `reviewer`、`claude-opus-5-6`、`high` |
 | `launch codex --role reviewer` | `reviewer`、`gpt-6.3-astra`、`medium` |
 
-默认 effort 为 `medium`，任务需要时可用 `high`（reviewer 预设已用 `high`）。口语中的 extra-high 在 CLI 中写作 `xhigh`；`extra` 不是 Claude 接受的 effort 值。完整模型 ID 把 `advisor` 与 `reviewer` 固定为 Fable 5.2（`claude-fable-5-2`），`worker` 固定为 Sonnet 5.5（`claude-sonnet-5-5`），避免不同提供方的 `fable`、`opus`、`sonnet` 别名指向不同版本。`claude-opus-5-5` 仍可通过 `--model` 显式选择。三款模型均支持 `high`、`xhigh`。依据见 [Claude 模型配置](https://code.claude.com/docs/en/model-config)。
+Claude 的三个角色都默认用最新的 Opus 5.6，effort 为 `high`；需要 Claude Code 2.1.354 或更新（`claude update`）。口语中的 extra-high 在 CLI 中写作 `xhigh`；`extra` 不是 Claude 接受的 effort 值。用完整模型 ID（`claude-opus-5-6`），避免不同提供方的 `fable`、`opus`、`sonnet` 别名指向不同版本。`claude-fable-5-2`、`claude-sonnet-5-6`、`claude-opus-5-5`、`claude-sonnet-5-5` 仍可通过 `--model` 选择，列表见 `ahelpa models claude`。依据见 [Claude 模型配置](https://code.claude.com/docs/en/model-config)。
 
 显式 `--model`、`--effort` 分别覆盖对应默认值。角色不改变权限；只有 `reviewer` 会改变任务文件，它使用只审不改的合同（见[读取结果](#读取结果)）。`launch` 返回最终选择，`check` 包含 `role`、`model`、`effort`，`status` 显示角色列。旧会话未知的字段保持 `null`；resume 沿用记录，不重新套用新启动预设。Kimi Code（`kimi-code`）不接受 `--role`，保持原有 CLI 默认设置。
 

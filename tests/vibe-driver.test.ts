@@ -14,7 +14,7 @@ function runtime(screens: string[]): DriverRuntime & { sent: string[]; captures:
   return { sent: [], captures: 0, async capture() { return screens[Math.min(this.captures++, screens.length - 1)]; },
     async sleep() {}, async sendKey(_id, key) { this.sent.push(key); }, async sendKeys(_id, text) { this.sent.push(text); } };
 }
-function fakeVibe(dir: string, version = "3.1.0") {
+function fakeVibe(dir: string, version = "3.2.7") {
   mkdirSync(dir, { recursive: true });
   const file = join(dir, "vibe");
   writeFileSync(file, `#!/bin/sh\nprintf executed > "$HOME/executed-marker"\nexit 99\n`);
@@ -25,9 +25,9 @@ function fakeVibe(dir: string, version = "3.1.0") {
   return file;
 }
 
-// Screens as Vibe 3.1.0 draws them in an 80x24 tmux pane (spike, 2026-11-07).
+// Screens as Vibe draws them in an 80x24 tmux pane (3.1.0 spike, 2026-11-07; the rule and sign-in box from 3.2.7, 2026-12-22).
 const banner = ["    ⢀⠔⠒⠒⡔⢄⠔⡄  Mistral Vibe v3.1.0", "⢔⣒⣒⣒⡇  ⠰⣁⡐⣔⡱  Mistral Large 4[high] · Student", "   ⠸⠤⠤⠤⠭⠦⠵⠬⠆  Type /help for more information", ""];
-const composer = (typed = "") => ["──────────────────────────────────────── Mistral Large 4[high] · ahelpa helper ─",
+const composer = (typed = "") => ["───────────────────────── Mistral Large 4[high] · ahelpa helper · auto approve ─",
   typed ? `> ${typed}` : ">", "", "", "─".repeat(80), "…/project ⧉   usage ▁ 4% · ctx ▁ 4%"];
 const task = (name = "task") => ["> Please read and complete the task described in",
   `  /tmp/project/.ahelpa/mistral-0123456789ab/${name}.md. When you are finished, output [AHELPA:DONE] on its`,
@@ -40,10 +40,10 @@ const readyScreen = screen(banner, composer());
 const workingScreen = screen(banner, task(), [progress, spinner], composer());
 const doneScreen = screen(banner, task(), answer("Wrote summary.md.", "", "[AHELPA:DONE]"), composer());
 
-test("vibe is registered with the Large 4 high default", () => {
+test("vibe is registered with the Mistral 5 Flash max default", () => {
   expect(getDriver("vibe")).toBe(getDriver("mistral"));
-  expect(resolveLaunchProfile(driver, {})).toEqual({ role: "worker", model: "mistral-large-4-0-3", effort: "high" });
-  expect(resolveLaunchProfile(driver, { role: "reviewer", effort: "high" })).toEqual({ role: "reviewer", model: "mistral-large-4-0-3", effort: "high" });
+  expect(resolveLaunchProfile(driver, {})).toEqual({ role: "worker", model: "mistral-5-flash", effort: "max" });
+  expect(resolveLaunchProfile(driver, { role: "reviewer", effort: "high" })).toEqual({ role: "reviewer", model: "mistral-5-flash", effort: "high" });
   expect(() => resolveLaunchProfile(driver, { role: "advisor" })).toThrow('does not support role "advisor"');
   for (const model of ["glm-5-3", "zai-glm-5-3-flash"]) {
     expect(driver.modelCatalog.models.find(entry => entry.name === model)?.defaultEffort).toBe("high");
@@ -62,33 +62,37 @@ test("vibe launch writes a private agent file in the pane and starts the TUI wit
     expect(await proc.exited).toBe(0);
     return readFileSync(join(cwd, "argv"), "utf8").split("\n");
   };
-  const launch = await run(`umask 022; ${driver.buildLaunchCommand({ cwd: project, deliveryDir, model: "mistral-large-4-0-3", effort: "high" })}`);
-  expect(launch.slice(0, 5)).toEqual(["--trust", "--agent", "ahelpa-helper", "0022", realpathSync(project)]);
+  const launch = await run(`umask 022; ${driver.buildLaunchCommand({ cwd: project, deliveryDir, model: "mistral-5-flash", effort: "high" })}`);
+  expect(launch.slice(0, 6)).toEqual(["--trust", "--auto-approve", "--agent", "ahelpa-helper", "0022", realpathSync(project)]);
   expect(launch).toContain(`VIBE_AGENT_PATHS=${JSON.stringify([deliveryDir])}`);
   expect(launch).toContain("VIBE_ENABLE_AUTO_UPDATE=false");
   expect(launch).toContain("VIBE_ENABLE_UPDATE_CHECKS=false");
   const agent = join(deliveryDir, "ahelpa-helper.toml");
   expect(statSync(agent).mode & 0o777).toBe(0o600);
-  expect(readFileSync(agent, "utf8")).toBe(vibeAgentToml({ model: "mistral-large-4-0-3", effort: "high" }));
+  expect(readFileSync(agent, "utf8")).toBe(vibeAgentToml({ model: "mistral-5-flash", effort: "high" }));
   rmSync(agent);
   const id = "d68ff081-471f-e406-e656-19de4c5781d5";
   const resume = await run(driver.buildResumeCommand!({ cwd: project, deliveryDir, resumeId: id, model: "deepseek-v4-1-flash-1017" }));
-  expect(resume.slice(0, 5)).toEqual(["--trust", "--agent", "ahelpa-helper", "--resume", id]);
+  expect(resume.slice(0, 6)).toEqual(["--trust", "--auto-approve", "--agent", "ahelpa-helper", "--resume", id]);
   expect(readFileSync(agent, "utf8")).toContain('name = "deepseek-v4-1-flash-1017"');
   expect(driver.buildLaunchCommand({ cwd: "/tmp/project", sessionId: "mistral-0123456789ab" }))
     .toContain("'/tmp/project/.ahelpa/mistral-0123456789ab/ahelpa-helper.toml'");
 });
 
 test("vibe agent files select the model and thinking, with full definitions for models Vibe does not ship", () => {
-  expect(vibeAgentToml({})).toBe('safety = "yolo"\nbypass_tool_permissions = true\n');
-  expect(Bun.TOML.parse(vibeAgentToml({ model: "mistral-medium-3.5", effort: "off" }))).toEqual({
-    safety: "yolo", bypass_tool_permissions: true, active_model: "mistral-medium-3.5",
-    models: { "mistral-medium-3.5": { thinking: "off" } },
+  expect(vibeAgentToml({})).toBe("");
+  // A dotted alias stays one quoted key.
+  expect(Bun.TOML.parse(vibeAgentToml({ model: "some-model-3.5", effort: "off" }))).toEqual({
+    active_model: "some-model-3.5", models: { "some-model-3.5": { thinking: "off" } },
+  });
+  // A session stored before Vibe 3.2 renamed Large 4 resumes on the same model.
+  expect(Bun.TOML.parse(vibeAgentToml({ model: "mistral-large-4-0-3", effort: "high" }))).toEqual({
+    active_model: "mistral-large-4-0", models: { "mistral-large-4-0": { thinking: "high" } },
   });
   expect(Bun.TOML.parse(vibeAgentToml({ effort: "low" }))).toMatchObject({
-    active_model: "mistral-large-4-0-3", models: { "mistral-large-4-0-3": { thinking: "low" } },
+    active_model: "mistral-5-flash", models: { "mistral-5-flash": { thinking: "low" } },
   });
-  expect(Bun.TOML.parse(vibeAgentToml({ model: "glm-5-3" }))).toEqual({ safety: "yolo", bypass_tool_permissions: true, active_model: "glm-5-3" });
+  expect(Bun.TOML.parse(vibeAgentToml({ model: "glm-5-3" }))).toEqual({ active_model: "glm-5-3" });
   const deepseek = { name: "deepseek-v4-1-flash-1017", provider: "mistral", thinking_levels: ["low", "high", "max"],
     max_context_length: 1048576, max_output_tokens: 131072 };
   expect(Bun.TOML.parse(vibeAgentToml({ model: "deepseek-v4-1-flash-1017" }))).toMatchObject({ models: { "deepseek-v4-1-flash-1017": deepseek } });
@@ -144,7 +148,7 @@ test("vibe waits for its session agent and reports a model the subscription lack
   expect(driver.acceptsInput!(booting)).toBe(false);
   const io = runtime([booting, readyScreen]);
   await driver.prepareForResume!("test", io);
-  expect(io.captures).toBe(2);
+  expect(io.captures).toBe(5); // the prompt holds for four captures before anything is typed
   const failed = screen(banner, task(), ["✕ Error: API error occurred: Status 400. Body:", '  {"object":"error","message":"Invalid model:',
     '  deepseek-v4-1-flash-1017","type":"invalid_mo', '  del","param":null,"code":"1500","raw_status_code":400}', "  Run /retry [additional instructions] to try again.", ""],
     composer().map(line => line.replace("Mistral Large 4[high]", "deepseek-v4-1-flash-1017[high]")));
@@ -179,7 +183,7 @@ test("vibe takes its resume ID from the exit message only", async () => {
   expect(driver.extractResumeToken!(doneScreen)).toBeNull();
   expect(driver.extractResumeToken!("  • /branch, /fork: Resume the copy with vibe --resume <id>.")).toBeNull();
   expect(driver.extractResumeToken!("  Or: vibe --resume deadbeef")).toBeNull();
-  await expect(driver.switchModel("test", runtime([]), { model: "mistral-large-4-0-3" })).rejects.toThrow("not supported");
+  await expect(driver.switchModel("test", runtime([]), { model: "mistral-large-4-0" })).rejects.toThrow("not supported");
   const io = runtime([]); await driver.gracefulExit("test", io); expect(io.sent).toEqual(["/exit"]);
 });
 
@@ -199,18 +203,28 @@ test("vibe submission requires a new turn and startup is bounded", async () => {
   const fallback = screen(banner, ["┌─ Warnings ───────────────────────────────────────────────────────────────────┐",
     "│ • Model 'no-such-alias' is not available — running 'Mistral Large 4'. Pick   │", "└──────────────────────────────────────────────────────────────────────────────┘"], composer());
   await expect(driver.prepareForTask("test", runtime([fallback]))).rejects.toThrow("vibe model no-such-alias is not available");
+  // The sign-in box takes the composer's place shortly after it is drawn: never type into that gap,
+  // and say why at once instead of waiting the prompt out.
+  const signIn = runtime([readyScreen, readyScreen, screen(banner, ["┌" + "─".repeat(78) + "┐", "│ Sign in with your Mistral account" + " ".repeat(44) + "│",
+    "│ Enter sign in  Ctrl+C quit" + " ".repeat(51) + "│", "└" + "─".repeat(78) + "┘"])]);
+  await expect(driver.prepareForTask("test", signIn)).rejects.toThrow("Mistral account sign-in");
+  expect(signIn.captures).toBe(3);
+  expect(signIn.sent).toEqual([]);
+  // The session agent under another approval policy would stop for approvals, so it is not ready.
+  const asking = runtime([readyScreen.replace("· auto approve ─", "· accept edits ─")]);
+  await expect(driver.prepareForTask("test", asking)).rejects.toThrow("input prompt");
   const io = runtime([screen(banner)]);
   await expect(driver.prepareForTask("test", io)).rejects.toThrow("input prompt");
   expect(io.captures).toBe(60);
 });
 
-test.each(["3.0.0", "3.1.0", "3.2.0"])("vibe doctor reads installed version %s without executing vibe", version => {
+test.each(["3.2.6", "3.2.7", "3.3.0"])("vibe doctor reads installed version %s without executing vibe", version => {
   const cwd = root(); const bin = join(cwd, "bin");
   fakeVibe(bin, version);
   const result = checkVibeReadiness(cwd, { homeDir: cwd, env: { PATH: bin } });
   expect(result.version).toBe(version);
-  expect(result.locally_ready).toBe(version === "3.0.0" ? false : "unknown");
-  expect(result.reasons.join(" ")).toContain(version === "3.0.0" ? "upgrade vibe to >= 3.1.0" : "verified at first turn");
+  expect(result.locally_ready).toBe(version === "3.2.6" ? false : "unknown");
+  expect(result.reasons.join(" ")).toContain(version === "3.2.6" ? "upgrade vibe to >= 3.2.7" : "verified at first turn");
   expect(result.reasons.join(" ")).not.toContain("Node.js");
   expect(existsSync(join(cwd, "executed-marker"))).toBe(false);
 });

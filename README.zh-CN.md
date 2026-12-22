@@ -90,7 +90,7 @@ Helper 会在自己的 tmux session 中运行，拥有独立上下文。它读�
 | `deepseek` | 优先使用订阅完成 DeepSeek 任务。 |
 | `deepseek-pi` | 需要 API 路线时作为 DeepSeek 的备份。 |
 | `glm` | 通过 OpenCode Go 套餐运行 GLM 任务。 |
-| `kimi` | 通过 Tokener 运行 Kimi K3 任务。 |
+| `kimi` | 通过 OpenCode Go 套餐运行 Kimi K3.1 Pro 任务。 |
 | `minimax` | 通过 Tokener 运行 MiniMax M4 任务。 |
 | `devin` | 低优先级选项：通过 Devin 账号用 SWE-2 Flash 完成规格明确的小任务。 |
 | `grok` | 通过 grok.com 登录，用 Grok Build 完成 Grok 任务。 |
@@ -125,7 +125,7 @@ Helper 会在自己的 tmux session 中运行，拥有独立上下文。它读�
 | `install-skill [--source <repo-or-path>]` | 为 Codex、Claude Code 和 Kimi Code CLI target 全局 hard-copy 安装 skill |
 | `version` | 显示已安装 runtime 版本 |
 
-`kimi-code`（Kimi Code CLI；2026-11-22 之前叫 `kimi`，这个名字现在在 Pi 上跑 Kimi K3）支持完整的持久工作流，包括 `launch`、`wait`、`send`/`task`、`capture`、`kill` 和 `resume`。ahelpa 会设置 `KIMI_CODE_NO_AUTO_UPDATE=1`，避免 CLI 自更新中断持久 tmux session。默认不要传 `--model`，让 Kimi 使用其 `config.toml` 中的默认模型；如果传入，值必须与该配置中已有的完整 alias 精确匹配。Kimi 会在收到第一条任务消息后创建 `session_*` ID；ahelpa 会捕获它，之后通过 `kimi --session` 恢复对话。Kimi 不支持 `--effort`，也不支持通过 `ahelpa model` 在运行中切换模型。`[AHELPA:DONE]` 之后，旧 helper 仍在 draining 时 `resume` 会被拒绝；可等待 `check` 显示 `idle` 且终端已回收，或显式 `kill` 后再恢复。已完成及旧版 dead 记录只要带有 resume token，就能在 `clean` 前恢复；launch 时的 `--safe` 姿态会在 resume 时自动继承，而 `resume --safe` 可以把旧的默认姿态记录安全升级。所谓持久对话，是用 Kimi 原生 session ID 在新 tmux session 中恢复，不是让原 tmux 永久存活。
+`kimi-code`（Kimi Code CLI；2026-11-22 之前叫 `kimi`，这个名字现在在 Pi 上跑 Kimi K3.1 Pro）支持完整的持久工作流，包括 `launch`、`wait`、`send`/`task`、`capture`、`kill` 和 `resume`。ahelpa 会设置 `KIMI_CODE_NO_AUTO_UPDATE=1`，避免 CLI 自更新中断持久 tmux session。默认不要传 `--model`，让 Kimi 使用其 `config.toml` 中的默认模型；如果传入，值必须与该配置中已有的完整 alias 精确匹配。Kimi 会在收到第一条任务消息后创建 `session_*` ID；ahelpa 会捕获它，之后通过 `kimi --session` 恢复对话。Kimi 不支持 `--effort`，也不支持通过 `ahelpa model` 在运行中切换模型。`[AHELPA:DONE]` 之后，旧 helper 仍在 draining 时 `resume` 会被拒绝；可等待 `check` 显示 `idle` 且终端已回收，或显式 `kill` 后再恢复。已完成及旧版 dead 记录只要带有 resume token，就能在 `clean` 前恢复；launch 时的 `--safe` 姿态会在 resume 时自动继承，而 `resume --safe` 可以把旧的默认姿态记录安全升级。所谓持久对话，是用 Kimi 原生 session ID 在新 tmux session 中恢复，不是让原 tmux 永久存活。
 
 ## 运行时布局
 

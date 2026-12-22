@@ -1,6 +1,6 @@
 # ahelpa on Kimi Code
 
-Public name: `kimi-code` (until 2026-11-22 this was `kimi`; that name now runs Kimi K3 on Pi, see [pi.md](pi.md#the-kimi-name-kimi-k3-through-tokener)). Stored ID: `kimi`.
+Public name: `kimi-code` (until 2026-11-22 this was `kimi`; that name now runs Kimi K3.1 Pro on Pi, see [pi.md](pi.md#the-kimi-name-kimi-k31-pro-through-opencode-go)). Stored ID: `kimi`.
 
 Platform-specific guidance for using ahelpa with Kimi Code CLI, either as the host or as the helper.
 

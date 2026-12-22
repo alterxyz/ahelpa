@@ -303,14 +303,18 @@ export const claudeCodeDriver: AgentDriver = {
   launchProfiles: {
     defaultRole: "advisor",
     profiles: {
-      advisor: { model: "claude-fable-5-2", effort: "medium" },
-      worker: { model: "claude-sonnet-5-5", effort: "high" },
-      reviewer: { model: "claude-fable-5-2", effort: "high" },
+      // Owner decision, 2026-12-22: launch the newest model, Opus 5.6 at high, in every role.
+      advisor: { model: "claude-opus-5-6", effort: "high" },
+      worker: { model: "claude-opus-5-6", effort: "high" },
+      reviewer: { model: "claude-opus-5-6", effort: "high" },
     },
   },
   resumeTokenAvailableAfterSubmit: false,
   modelCatalog: {
+    // Opus 5.6 and Sonnet 5.6 need Claude Code >= 2.1.354 (code.claude.com model-config, 2026-12-22).
     models: [
+      { name: "claude-opus-5-6", efforts: ["low", "medium", "high", "xhigh", "max"], defaultEffort: "medium" },
+      { name: "claude-sonnet-5-6", efforts: ["low", "medium", "high", "xhigh", "max"], defaultEffort: "medium" },
       { name: "claude-fable-5-2", efforts: ["low", "medium", "high", "xhigh", "max"], defaultEffort: "medium" },
       { name: "claude-opus-5-5", efforts: ["low", "medium", "high", "xhigh", "max"], defaultEffort: "medium" },
       { name: "claude-sonnet-5-5", efforts: ["low", "medium", "high", "xhigh", "max"], defaultEffort: "medium" },

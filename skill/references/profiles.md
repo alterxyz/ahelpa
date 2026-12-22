@@ -6,6 +6,8 @@ Every profile assumes the task file ends with the `## ahelpa contract` and `## a
 
 ## claude advisor (default role)
 
+Every Claude role launches `claude-opus-5-6` / `high` since 2026-12-22 (owner's decision: the newest model by default). The observations below were made on earlier models.
+
 **Best at**
 - Review, planning, and writing: Claude sessions were mostly review, plan, and prose work.
 - Honest scoping: when work was not done, summaries said so (example: "did not run any tests").
@@ -99,7 +101,7 @@ See [Pi setup and limits](pi.md) for version requirements, interrupt controls, r
 
 ## gemini
 
-**New integration (2026-11-06). First choice for prose people will read, divergent ideation, and the generative half of strategy work; never the critical voice.** Google Antigravity CLI, default `gemini-4-neon` / `medium` (Gemini 4 Neon · medium) since 2026-11-19; `gemini-4-carbon` (Gemini 4 Carbon) is the alternative, by explicit `--model gemini-4-carbon` only, with nothing beyond a one-line smoke task yet (2026-12-07). The observations below dated before 2026-12-10 were made on `gemini-4-argon` and `gemini-3.8-flash`, which agy no longer lists; Neon has one probe (2026-12-10, below), Carbon none. Roles: `worker` (default) and `reviewer`; `advisor`, `--safe`, and runtime model switching are unsupported.
+**New integration (2026-11-06). First choice for prose people will read, divergent ideation, and the generative half of strategy work; never the critical voice.** Google Antigravity CLI, default `gemini-4-neon` / `medium` (Gemini 4 Neon · medium) since 2026-11-19; `gemini-4-carbon` (Gemini 4 Carbon) is the alternative, by explicit `--model gemini-4-carbon` only, with nothing beyond a one-line smoke task yet (2026-12-07); `gemini-helium`, a cheaper tier new on 2026-12-18, likewise (2026-12-22). The observations below dated before 2026-12-10 were made on `gemini-4-argon` and `gemini-3.8-flash`, which agy no longer lists; Neon has one probe (2026-12-10, below), Carbon none. Roles: `worker` (default) and `reviewer`; `advisor`, `--safe`, and runtime model switching are unsupported.
 
 **Observation status**
 - Integration checks only: Antigravity 1.5.2 smoke runs, then its own TUI on 1.5.3 (2026-11-07), and the closure gate (completion, native resume with context recalled, kill mid-turn). No task-quality comparison between models inside ahelpa yet; the only task probe on the current default is the Neon one below.
@@ -132,7 +134,7 @@ See [Pi setup and limits](pi.md) for version requirements, interrupt controls, r
 
 ## mistral
 
-**Observation status:** new; not yet observed in real use; not in default dispatch (2026-11-06). The Vibe 3.1.0 spike establishes protocol, resume, permission and thinking configuration only; no task-quality or reliability claim follows from it.
+**Observation status:** new; not yet observed in real use; not in default dispatch (2026-11-06). The Vibe spikes establish protocol, resume, permission and thinking configuration only; no task-quality or reliability claim follows from them. The default moved from Large 4 to Mistral 5 Flash (public preview) on 2026-12-22.
 
 **Best at**
 - No assignment claim yet. Launch by name for bounded trials with independent acceptance checks.
@@ -148,7 +150,7 @@ See [Pi setup and limits](pi.md) for version requirements, interrupt controls, r
 - A narrow task, scope limits, a short expected result, and a check the host can rerun.
 
 **Runtime quirks**
-- `worker` (default) and `reviewer` use `mistral-large-4-0-3` / `high`. No `advisor`, `--safe`, or runtime model switching.
+- `worker` (default) and `reviewer` use `mistral-5-flash` / `max`. No `advisor`, `--safe`, or runtime model switching.
 - Runs Vibe's own interactive TUI in tmux; attach to watch or type, and Esc interrupts a turn without ending the session. Model/thinking come from a session agent file. The resume token is printed only on exit after DONE. See [Vibe setup and limits](vibe.md).
 
 ## deepseek
@@ -207,13 +209,13 @@ Uses the Pi harness with `magpie/opencode-go/glm-5.3` / `high` for both `worker`
 
 ## kimi
 
-Uses the Pi harness with `magpie/tokener/kimi-k3` / `high` for both `worker` and `reviewer`, through Tokener and the local magpie gateway. Observation status (2026-11-22): only integration runs, four trivial launches and one resume. No real helper work yet; nothing below is a rate.
+Since 2026-12-22 uses the Pi harness with `magpie/opencode-go/kimi-k3.1-pro` / `high` for both `worker` and `reviewer`, through the OpenCode Go plan and the local magpie gateway (Kimi K3 through Tokener before). Observation status (2026-12-22): only integration runs. No real helper work yet; nothing below is a rate.
 
 **Best at**
 - Not yet observed on real work. magpie lists the model with reasoning and a 1M-token context window.
 
 **Watch for**
-- Cost. Tokener is pay-as-you-go, not a flat plan like `glm`'s. Pi's footer put a trivial first turn at about $0.14 (38k input tokens, mostly Pi's system prompt and the task file, plus 74k cache reads).
+- Plan windows. It shares OpenCode Go's windows with `glm` and `minimax`, and gets fewer requests than GLM-5.3 (588 against 2,640 per 5 hours, read 2026-12-22). `--model magpie/tokener/kimi-k3` is pay-as-you-go instead: a trivial first turn cost about $0.14.
 - The old name. Briefs and notes written before 2026-11-22 that say `kimi` meant Kimi Code CLI; that helper is now `kimi-code`.
 
 **Give it**
@@ -224,7 +226,7 @@ Uses the Pi harness with `magpie/tokener/kimi-k3` / `high` for both `worker` and
 
 ## minimax
 
-Since 2026-12-16 uses the Pi harness with `magpie/tokener/MiniMax-M2.5` / `high` for both `worker` and `reviewer` (nickname `stealth-amber`), through Tokener and the local magpie gateway: the same driver and route as `kimi`, with a different model. MiniMax-M2.5 has only a one-line verification task so far (2026-12-16, $0.039); everything below was observed on the previous default, MiniMax M4 (`magpie/tokener/stealth-amber`), which is still available with `--model` when Tokener has credit for it. The first two tasks below ran before the name existed, as `ahelpa launch kimi --model magpie/tokener/stealth-amber`; their session IDs start with `kimi-`. It is MiniMax M4, which Tokener serves under the model ID `stealth-amber` (magpie shows it as "Stealth Amber"), with reasoning, images and a 1M-token context. Observation status (2026-12-06, Pi 1.7.0): two real tasks and a cut-off documentation sweep on this repository, one run each, all reviewed by the host. First impressions, not rates.
+Since 2026-12-22 uses the Pi harness with `magpie/opencode-go/minimax-m4` / `high` for both `worker` and `reviewer` (nickname `stealth-amber`), through the OpenCode Go plan and the local magpie gateway: the same driver and route as `glm`, with a different model. Everything below was observed on the same model through Tokener (`magpie/tokener/stealth-amber`); through OpenCode Go it has only one-line verification tasks. The first two tasks below ran before the name existed, as `ahelpa launch kimi --model magpie/tokener/stealth-amber`; their session IDs start with `kimi-`. It is MiniMax M4, which Tokener serves under the model ID `stealth-amber` (magpie shows it as "Stealth Amber"), with reasoning, images and a 1M-token context. Observation status (2026-12-06, Pi 1.7.0): two real tasks and a cut-off documentation sweep on this repository, one run each, all reviewed by the host. First impressions, not rates.
 
 **Best at**
 - Small, well-specified fixes with an acceptance command. Task 1 (a test file left `check.log` files under `/tmp/.ahelpa`; change only that test file): about 3 min, a 10-line diff following the file's existing project-under-scratch pattern, assertions untouched, the mutation shown red and the fix restored from a backup. Accepted as delivered.
@@ -234,8 +236,8 @@ Since 2026-12-16 uses the Pi harness with `magpie/tokener/MiniMax-M2.5` / `high`
 
 **Watch for**
 - It stops at the edge of `--scope` even where a project rule reaches past it: it named the zh-CN copy of the doc sentence it changed as a suggestion rather than editing it. When a change touches bilingual docs, put both files in the scope.
-- The balance can run out mid-task. A documentation sweep under this name (then called `amber`; add the new name across 14 English and Chinese files, after the pattern of an earlier commit) stopped after about a minute with HTTP 402 `insufficient_credits`; ahelpa reported `Pi: native turn failed` (now `Pi: out of credits (402)`) and no `summary.md` existed. The four files it had already edited were correct. Check the Tokener balance before launching, and expect partial work to be left uncommitted in the tree.
-- Cost is not visible: Pi shows no dollar figure for this model and magpie's usage log records tokens only. Tokens for the two tasks: about 55k fresh input, 19k output, 1.9M cache reads (cache hit rate 83–99%). Check the Tokener balance before bulk work.
+- Through Tokener, the balance can run out mid-task. A documentation sweep under this name (then called `amber`; add the new name across 14 English and Chinese files, after the pattern of an earlier commit) stopped after about a minute with HTTP 402 `insufficient_credits`; ahelpa reported `Pi: native turn failed` (now `Pi: out of credits (402)`) and no `summary.md` existed. The four files it had already edited were correct. Check the Tokener balance before launching, and expect partial work to be left uncommitted in the tree.
+- Through Tokener, cost is not visible: Pi shows no dollar figure for this model and magpie's usage log records tokens only. Tokens for the two tasks: about 55k fresh input, 19k output, 1.9M cache reads (cache hit rate 83–99%). Check the Tokener balance before bulk work.
 - Two tasks are not a track record. Not yet tried: open problems, reviews that decide shipping, long multi-stage work.
 
 **Give it**
@@ -243,8 +245,7 @@ Since 2026-12-16 uses the Pi harness with `magpie/tokener/MiniMax-M2.5` / `high`
 - Not yet the review that decides shipping or open-ended work; compare it with `codex` or `claude` on such a task first.
 
 **Runtime quirks**
-- Same driver as `kimi`: no `--safe`, no runtime model switch; magpie must be running. Pi must list `magpie  tokener/MiniMax-M2.5` (and `magpie  tokener/stealth-amber` for MiniMax M4).
-- On 2026-12-06 Tokener through magpie listed only this model, so `kimi` without `--model` failed at startup (`provider "magpie" does not list model "tokener/kimi-k3"`).
+- Same driver as `kimi`: no `--safe`, no runtime model switch; magpie must be running. Pi must list `magpie  opencode-go/minimax-m4`; magpie does not expose it until you add it (see [pi.md](pi.md#the-minimax-name-minimax-m4-through-opencode-go)).
 
 ## devin
 

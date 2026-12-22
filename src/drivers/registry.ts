@@ -32,7 +32,7 @@ export const HELPER_NAMES: readonly HelperName[] = [
     driver: { ...claudeCodeDriver, name: "claude", sessionPrefix: "claude" },
     purpose: "Advice, implementation, and review with Claude.",
     harnessName: "Claude Code", route: "Claude subscription",
-    prerequisites: "Install Claude Code, sign in to the Claude subscription, and trust the project in Claude Code first.",
+    prerequisites: "Install Claude Code >= 2.1.354 (needed for Opus 5.6), sign in to the Claude subscription, and trust the project in Claude Code first.",
     fallback: [],
   },
   {
@@ -69,7 +69,7 @@ export const HELPER_NAMES: readonly HelperName[] = [
     },
     purpose: "Mistral tasks through the Mistral subscription.",
     harnessName: "Mistral Vibe CLI", route: "Mistral subscription (Vibe sign-in)",
-    prerequisites: "Install Vibe >= 3.1.0 and sign in to an eligible Mistral subscription in Vibe.",
+    prerequisites: "Install Vibe >= 3.2.7 and sign in to an eligible Mistral subscription in Vibe.",
     fallback: [],
   },
   {
@@ -86,7 +86,7 @@ export const HELPER_NAMES: readonly HelperName[] = [
     },
     purpose: "DeepSeek tasks through the subscription first.",
     harnessName: "Mistral Vibe CLI", route: "Mistral subscription (Vibe sign-in)",
-    prerequisites: "Install Vibe >= 3.1.0, sign in to Vibe, and use a Mistral subscription that includes deepseek-v4-1-flash-1017.",
+    prerequisites: "Install Vibe >= 3.2.7, sign in to Vibe, and use a Mistral subscription that includes deepseek-v4-1-flash-1017.",
     fallback: [{ when: `The first turn reports ${VIBE_MODEL_UNAVAILABLE}, or authentication fails`, name: "deepseek-pi" }],
   },
   {
@@ -113,7 +113,10 @@ export const HELPER_NAMES: readonly HelperName[] = [
     driver: {
       ...piDriver, name: "glm", sessionPrefix: "glm",
       modelCatalog: {
-        models: [{ name: "magpie/opencode-go/glm-5.3", efforts: ["low", "high", "max"], defaultEffort: "high" }],
+        models: [
+          { name: "magpie/opencode-go/glm-5.3", efforts: ["low", "high", "max"], defaultEffort: "high" },
+          { name: "magpie/opencode-go/glm-5.4", efforts: ["low", "high", "max"], defaultEffort: "high" },
+        ],
         effortNote: "--model <provider>/<model> overrides the plan model; --effort support is model-dependent and verified at startup. Runtime model switching and --safe are not supported.",
       },
       launchProfiles: { defaultRole: "worker", profiles: {
@@ -133,41 +136,45 @@ export const HELPER_NAMES: readonly HelperName[] = [
     driver: {
       ...piDriver, name: "kimi", sessionPrefix: "kimi",
       modelCatalog: {
-        models: [{ name: "magpie/tokener/kimi-k3", efforts: ["low", "high", "max"], defaultEffort: "high" }],
-        effortNote: "--model <provider>/<model> overrides the Tokener model; --effort support is model-dependent and verified at startup. Runtime model switching and --safe are not supported.",
+        models: [
+          { name: "magpie/opencode-go/kimi-k3.1-pro", efforts: ["low", "high", "max"], defaultEffort: "high" },
+          { name: "magpie/tokener/kimi-k3", efforts: ["low", "high", "max"], defaultEffort: "high" },
+        ],
+        effortNote: "--model <provider>/<model> overrides the plan model; magpie/tokener/kimi-k3 (the default until 2026-12-22) needs a Tokener key allowed to use it; --effort support is model-dependent and verified at startup. Runtime model switching and --safe are not supported.",
       },
       launchProfiles: { defaultRole: "worker", profiles: {
-        worker: { model: "magpie/tokener/kimi-k3", effort: "high" },
-        reviewer: { model: "magpie/tokener/kimi-k3", effort: "high" },
+        worker: { model: "magpie/opencode-go/kimi-k3.1-pro", effort: "high" },
+        reviewer: { model: "magpie/opencode-go/kimi-k3.1-pro", effort: "high" },
       } },
     },
-    purpose: "Kimi K3 tasks through Tokener.",
-    harnessName: "Pi Coding Agent", route: "Tokener through the local magpie gateway",
-    prerequisites: "Install Pi >= 1.4.0 and Node.js; add Tokener as a provider in magpie and connect Pi so provider magpie lists tokener/kimi-k3; keep magpie running.",
+    purpose: "Kimi K3.1 Pro tasks through the OpenCode Go plan.",
+    harnessName: "Pi Coding Agent", route: "OpenCode Go plan through the local magpie gateway",
+    prerequisites: "Install Pi >= 1.4.0 and Node.js; add OpenCode Go as a provider in magpie and connect Pi so provider magpie lists opencode-go/kimi-k3.1-pro; keep magpie running.",
     fallback: [],
   },
-  // MiniMax through Tokener under a name of its own, so `kimi` never runs another vendor's model. The default
-  // is MiniMax-M2.5, which the Tokener plan covers; MiniMax M4 (Tokener ID stealth-amber) needs pay-as-you-go
-  // credit there and stays in the catalog. stealth-amber remains a nickname so earlier commands keep working.
+  // MiniMax under a name of its own, so `kimi` never runs another vendor's model. The default is MiniMax M4
+  // through the OpenCode Go plan; the Tokener plan covers MiniMax-M2.5, and M4 there (stealth-amber) needs
+  // pay-as-you-go credit. stealth-amber remains a nickname so earlier commands keep working.
   {
     name: "minimax", aliases: ["stealth-amber"], harnessId: "pi",
     driver: {
       ...piDriver, name: "minimax", sessionPrefix: "minimax",
       modelCatalog: {
         models: [
+          { name: "magpie/opencode-go/minimax-m4", efforts: ["low", "medium", "high", "xhigh", "max"], defaultEffort: "high" },
           { name: "magpie/tokener/MiniMax-M2.5", efforts: ["low", "high", "max"], defaultEffort: "high" },
           { name: "magpie/tokener/stealth-amber", efforts: ["low", "high", "max"], defaultEffort: "high" },
         ],
-        effortNote: "--model <provider>/<model> overrides the Tokener model; --effort support is model-dependent and verified at startup. magpie/tokener/stealth-amber (MiniMax M4) needs pay-as-you-go Tokener credit. Runtime model switching and --safe are not supported.",
+        effortNote: "--model <provider>/<model> overrides the plan model; --effort support is model-dependent and verified at startup. magpie/tokener/stealth-amber (MiniMax M4 through Tokener) needs pay-as-you-go Tokener credit. Runtime model switching and --safe are not supported.",
       },
       launchProfiles: { defaultRole: "worker", profiles: {
-        worker: { model: "magpie/tokener/MiniMax-M2.5", effort: "high" },
-        reviewer: { model: "magpie/tokener/MiniMax-M2.5", effort: "high" },
+        worker: { model: "magpie/opencode-go/minimax-m4", effort: "high" },
+        reviewer: { model: "magpie/opencode-go/minimax-m4", effort: "high" },
       } },
     },
-    purpose: "MiniMax tasks through Tokener (MiniMax-M2.5 by default).",
-    harnessName: "Pi Coding Agent", route: "Tokener through the local magpie gateway",
-    prerequisites: "Install Pi >= 1.4.0 and Node.js; add Tokener as a provider in magpie, expose MiniMax-M2.5 there and connect Pi so provider magpie lists tokener/MiniMax-M2.5; keep magpie running.",
+    purpose: "MiniMax M4 tasks through the OpenCode Go plan.",
+    harnessName: "Pi Coding Agent", route: "OpenCode Go plan through the local magpie gateway",
+    prerequisites: "Install Pi >= 1.4.0 and Node.js; add OpenCode Go as a provider in magpie, expose minimax-m4 there and connect Pi so provider magpie lists opencode-go/minimax-m4; keep magpie running.",
     fallback: [],
   },
   {

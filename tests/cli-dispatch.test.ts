@@ -367,10 +367,10 @@ describe("cli dispatch", () => {
     expect(await runCli(db, ["launch", "claude-code", "--role", "worker",
       "--task", "Implement the agreed change", "--project", TEST_PROJECT], io(captured))).toBe(0);
     const result = JSON.parse(captured.out[0]);
-    const profile = { role: "worker", model: "claude-sonnet-5-5", effort: "high" };
+    const profile = { role: "worker", model: "claude-opus-5-6", effort: "high" };
     expect(result).toMatchObject(profile);
     expect(db.getSession(result.sessionId)).toMatchObject(profile);
-    expect(createSpy.mock.calls[0][1]).toContain("--model 'claude-sonnet-5-5' --effort 'high'");
+    expect(createSpy.mock.calls[0][1]).toContain("--model 'claude-opus-5-6' --effort 'high'");
     unlinkSync(defaultRuntimeLayout.taskFilePath(result.sessionId));
   });
 

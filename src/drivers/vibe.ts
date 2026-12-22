@@ -6,8 +6,10 @@ import { addReadiness, executableReadiness, findReadinessExecutable, readLocalCo
 import { maskSentinels, scanSentinels } from "./sentinels";
 import type { AgentDriver, DriverRuntime, LaunchOptions, ReadinessRuntime, ResumeOptions } from "./types";
 
-export const VIBE_TESTED_VERSION = "3.1.0";
+export const VIBE_TESTED_VERSION = "3.2.7";
 const EFFORTS = ["off", "low", "medium", "high", "max"] as const;
+// Vibe 3.2 renamed Large 4; a stored session still names the old alias, which 3.2.7 answers with another model.
+const RENAMED_MODELS: Readonly<Record<string, string>> = { "mistral-large-4-0-3": "mistral-large-4-0" };
 // Models Vibe does not ship need their full definition in the session agent file.
 const KNOWN_MODELS: Record<string, Record<string, unknown>> = {
   "deepseek-v4-1-flash-1017": {
@@ -16,13 +18,15 @@ const KNOWN_MODELS: Record<string, Record<string, unknown>> = {
   },
 };
 
-// Vibe 3.1 TUI (full screen, alternate screen: a capture is the visible viewport).
+// Vibe 3.1 and 3.2 TUI (full screen, alternate screen: a capture is the visible viewport).
 // The scrollbar thumb is drawn in the last column of any row, sentinel rows included.
 const SCROLLBAR = /[^\S\r\n]*[▁-█]$/gm;
-// The composer's top rule carries the model and agent: "──── Mistral Large 4[high] · ahelpa helper ─".
+// The composer's top rule carries the model, agent and approval policy: "── Mistral Large 4[high] · ahelpa helper · auto approve ─".
 const COMPOSER_RULE = /^─+ \S.* ─\s*$/;
-// Startup first draws the default agent ("· accept edits") while it initializes.
-const SESSION_AGENT = /· ahelpa helper ─\s*$/;
+// Startup first draws the default agent ("· accept edits") while it initializes. Any other policy would stop for approvals.
+const SESSION_AGENT = /· ahelpa helper · auto approve ─\s*$/;
+// Replaces the composer while the saved credential is a legacy API key (3.2.7); only a person can sign in.
+const SIGN_IN = /^│ Sign in with your Mistral account\s*│\s*$/m;
 // A submitted turn: "> text" at column 0, wrapped lines indented by two spaces.
 const USER_TURN = /^> \S.*(?:\n {2}\S.*)*/gm;
 // "⠴ Generating… (12s Esc/Ctrl+C to interrupt)", also "Running command…" and "Thinking…".
@@ -34,7 +38,7 @@ const MODEL_MISSING = /Model '([^']+)' is not available/;
 const FAILURE = /^✕ Error:/gm;
 // Wording the deepseek fallback policy names; keep it in step with the registry.
 export const VIBE_MODEL_UNAVAILABLE = "model unavailable (the Mistral subscription may not include it)";
-// Printed by /exit: "Or: vibe --resume d68ff081" (the first 8 hex digits of the session ID).
+// Printed by /exit: "Or: vibe --resume <id>", the full session ID since 3.2.5, its first 8 hex digits before.
 const RESUME = /^Or: vibe --resume ([0-9a-f]{8}(?:-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?)\s*$/gim;
 
 interface Screen { text: string; masked: string; turnStart: number; rule: string | undefined; composer: string | undefined }
@@ -97,17 +101,17 @@ export function vibeHooksToml(command: string[]): string {
 
 function validate(opts: LaunchOptions): void {
   if (opts.safe) throw new Error("vibe --safe is not supported; lower-permission Vibe agents are unverified");
-  if (opts.model !== undefined && !/^[\w.:-]+$/.test(opts.model)) throw new Error("vibe --model must be a model alias, such as mistral-large-4-0-3");
+  if (opts.model !== undefined && !/^[\w.:-]+$/.test(opts.model)) throw new Error("vibe --model must be a model alias, such as mistral-5-flash");
   if (opts.effort !== undefined && !EFFORTS.includes(opts.effort as typeof EFFORTS[number])) {
     throw new Error(`vibe --effort must be one of: ${EFFORTS.join(", ")}`);
   }
 }
 
 export function vibeAgentToml(opts: { model?: string; effort?: string }): string {
-  const model = opts.model ?? (opts.effort === undefined ? undefined : "mistral-large-4-0-3");
-  let agent = 'safety = "yolo"\nbypass_tool_permissions = true\n';
-  if (model === undefined) return agent;
-  agent += `active_model = ${JSON.stringify(model)}\n`;
+  const asked = opts.model ?? (opts.effort === undefined ? undefined : "mistral-5-flash");
+  if (asked === undefined) return "";
+  const model = Object.hasOwn(RENAMED_MODELS, asked) ? RENAMED_MODELS[asked] : asked;
+  let agent = `active_model = ${JSON.stringify(model)}\n`;
   const definition = Object.hasOwn(KNOWN_MODELS, model) ? KNOWN_MODELS[model] : undefined;
   // A quoted key keeps dotted aliases whole; the sparse table merges onto Vibe's routed model.
   if (definition || opts.effort !== undefined) agent += `[models.${JSON.stringify(model)}]\n`;
@@ -119,7 +123,8 @@ export function vibeAgentToml(opts: { model?: string; effort?: string }): string
 function command(opts: LaunchOptions, resumeId?: string): string {
   validate(opts);
   const dir = deliveryDir(opts);
-  const args = ["--trust", "--agent", "ahelpa-helper"];
+  // An agent file may no longer set permissions (3.2); --auto-approve covers this session, new or resumed.
+  const args = ["--trust", "--auto-approve", "--agent", "ahelpa-helper"];
   if (opts.sessionId) args.push("--add-dir", shellEscape(hookRoot(opts)));
   if (resumeId !== undefined) args.push("--resume", shellEscape(resumeId));
   // ponytail: the pane writes the agent file, because launch files are prepared
@@ -129,13 +134,23 @@ function command(opts: LaunchOptions, resumeId?: string): string {
   return `cd ${shellEscape(opts.cwd)} && ${agent} && ${env} vibe ${args.join(" ")}`;
 }
 
+// Vibe draws the composer up to 0.75 s before the sign-in box takes its place (3.2.7,
+// 2026-12-22); a task sent in between would press "Sign in now". So the prompt must hold for 1.5 s.
+const SETTLED_CAPTURES = 4;
+
 async function waitReady(sessionId: string, runtime: DriverRuntime) {
+  let settled = 0;
   for (let attempt = 0; attempt < 60; attempt++) {
     const output = await runtime.capture(sessionId, 60);
     // Vibe falls back to another model with only a warning; never run the wrong one.
     const missing = maskSentinels(output).match(MODEL_MISSING)?.[1];
     if (missing) throw new Error(`vibe model ${missing} is not available; inspect its last screen`);
-    if (ready(parse(output))) return;
+    const screen = parse(output);
+    settled = ready(screen) ? settled + 1 : 0;
+    if (settled === SETTLED_CAPTURES) return;
+    if (screen.composer === undefined && SIGN_IN.test(output)) {
+      throw new Error("vibe asks for a Mistral account sign-in (its legacy API keys are retiring); run `vibe` once in a terminal, press Enter and sign in");
+    }
     await runtime.sleep(500);
   }
   throw new Error(`vibe session ${sessionId} did not reach its input prompt`);
@@ -187,13 +202,13 @@ export const vibeDriver: AgentDriver = {
     writeFileSync(join(dir, "hooks.toml"), vibeHooksToml(turnHookCommand(deliveryDir(opts), "vibe")), { flag: "wx", mode: 0o600 });
   },
   launchProfiles: { defaultRole: "worker", profiles: {
-    worker: { model: "mistral-large-4-0-3", effort: "high" },
-    reviewer: { model: "mistral-large-4-0-3", effort: "high" },
+    worker: { model: "mistral-5-flash", effort: "max" },
+    reviewer: { model: "mistral-5-flash", effort: "max" },
   } },
   modelCatalog: {
     models: [
-      { name: "mistral-large-4-0-3", efforts: ["low", "medium", "high"], defaultEffort: "high" },
-      { name: "mistral-medium-3.5", efforts: ["off", "high"], defaultEffort: "high" },
+      { name: "mistral-5-flash", efforts: ["low", "high", "max"], defaultEffort: "max" },
+      { name: "mistral-large-4-0", efforts: ["low", "medium", "high"], defaultEffort: "high" },
       { name: "glm-5-3", efforts: ["low", "high", "max"], defaultEffort: "high" },
       { name: "zai-glm-5-3-flash", efforts: ["low", "high", "max"], defaultEffort: "high" },
     ],

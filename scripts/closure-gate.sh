@@ -109,12 +109,12 @@ run_gate() (
   case "$agent:$requested_role" in
     claude: | claude:advisor)
       expected_role="advisor"
-      expected_model="claude-fable-5-2"
-      expected_effort="medium"
+      expected_model="claude-opus-5-6"
+      expected_effort="high"
       ;;
     claude:worker)
       expected_role="worker"
-      expected_model="claude-sonnet-5-5"
+      expected_model="claude-opus-5-6"
       expected_effort="high"
       ;;
     codex: | codex:worker)
@@ -134,8 +134,8 @@ run_gate() (
       ;;
     mistral: | mistral:worker)
       expected_role="worker"
-      expected_model="mistral-large-4-0-3"
-      expected_effort="high"
+      expected_model="mistral-5-flash"
+      expected_effort="max"
       ;;
     deepseek: | deepseek:worker)
       expected_role="worker"
@@ -326,7 +326,7 @@ run_gate() (
       try {
         const sessions = JSON.parse(require("fs").readFileSync(0, "utf8"));
         const id = sessions.find(entry => entry.id === process.argv[1])?.agentResumeId;
-        // Vibe prints the first 8 hex digits of its session ID; bridge-era records stored the full UUID.
+        // Vibe before 3.2.5 printed the first 8 hex digits of its session ID.
         // Devin names a session with words ("maddening-trawler").
         const short = (process.argv[2] === "vibe" && /^[a-f0-9]{8}$/.test(id ?? ""))
           || (process.argv[2] === "devin" && /^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(id ?? ""));

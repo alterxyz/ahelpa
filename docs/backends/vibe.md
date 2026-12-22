@@ -4,9 +4,9 @@ English only: a dated evidence record for agents, not a user guide. Principles a
 
 - **Evaluated:** 2026-11-06 (coordinating session's headless spike, macOS); TUI re-evaluated 2026-11-07 (migration session's spike, macOS).
 - **Class:** Helper backend; host-target status unverified.
-- **Verdict:** **Integrated (2026-11-06)** as the seventh helper backend. **Since 2026-11-07 the driver runs Vibe's own interactive TUI in tmux** and reads its screen, like Claude Code, Codex and Kimi; the persistent Node bridge over headless turns was removed under the owner's decision that every helper is operated like a person at a terminal. Defaults: `mistral-large-4-0-3` / `high`. Not in default dispatch.
+- **Verdict:** **Integrated (2026-11-06)** as the seventh helper backend. **Since 2026-11-07 the driver runs Vibe's own interactive TUI in tmux** and reads its screen, like Claude Code, Codex and Kimi; the persistent Node bridge over headless turns was removed under the owner's decision that every helper is operated like a person at a terminal. Defaults: `mistral-5-flash` / `max` since 2026-12-22 (`mistral-large-4-0-3` / `high` before). Not in default dispatch.
 - **Stopped at:** n/a. Soft tier: model/thinking configuration through a session agent file; no `--safe` or runtime model switch.
-- **Version seen:** Vibe 3.1.0 (installed as a uv tool; Python launcher execs the Rust `vibe-rs` TUI, which starts a `vibe-app-server` child).
+- **Version seen:** Vibe 3.1.0, then 3.2.7 (2026-12-22, see History; the Facts below are 3.1.0's unless noted) (installed as a uv tool; Python launcher execs the Rust `vibe-rs` TUI, which starts a `vibe-app-server` child).
 - **Re-evaluate when:** the TUI layout (composer rule, spinner hint, exit message), agent-file merging, update switches or Markdown rendering change; a newer release breaks `AHELPA_GATE_VIBE=1`.
 
 ## What it is
@@ -49,14 +49,14 @@ Measured on Vibe 3.1.0/macOS: a manual pair of TUIs (one with the hook, one with
 | Column | Value |
 | --- | --- |
 | Shape | Vendor TUI in tmux; ahelpa types and reads the screen |
-| Resume token | `Or: vibe --resume <8 hex>` printed by `/exit`, recorded while draining; old full-UUID tokens still resume |
+| Resume token | `Or: vibe --resume <id>` printed by `/exit` (full ID since 3.2.5, 8 hex digits before), recorded while draining; both forms resume |
 | Turn-end signal | DONE/NEED_HELP alone on a line in the latest turn, after the last spinner line; a `post_agent` hook in a session `--add-dir` root wakes the daemon (wake only) |
 | `--safe` means | Refused; lower-permission Vibe agents unverified |
 | Trust persisted | No; `--trust` is invocation-only |
 | Self-update | Both `VIBE_ENABLE_AUTO_UPDATE=false` and `VIBE_ENABLE_UPDATE_CHECKS=false` |
 | Interrupt / exit | Esc (session kept) / `/exit` |
-| Model / effort | Session agent TOML via `VIBE_AGENT_PATHS`; default `mistral-large-4-0-3` / `high`; no runtime switch |
-| Last verified upstream | 3.1.0, 2026-11-07 |
+| Model / effort | Session agent TOML via `VIBE_AGENT_PATHS`; default `mistral-5-flash` / `max`; no runtime switch |
+| Last verified upstream | Launch and first task on 3.2.7, 2026-12-22; full gate last passed on 3.1.1, 2026-12-10 |
 
 ## Unverified
 
@@ -100,3 +100,4 @@ Costs and preconditions:
 - 2026-11-07: `AHELPA_GATE_VIBE=1 AHELPA_GATE_DEEPSEEK=1 bun run closure:gate` passed on macOS with vibe 3.1.0 (2088 tests; claude, codex, `mistral` and `deepseek` live, each with resume recall and a mid-turn kill of a running `sleep 120`; resume tokens were 8-hex prefixes). The run before it failed once on model behaviour: Large 4 judged the gate's "write exactly `gate-mistral-worker`" line to contradict the ahelpa contract, wrote a full summary instead and printed DONE; the next two runs complied. Startup bench (`scripts/startup-bench.sh`, compiled build, 3 rounds each): `launch` median 3.9 s for both names (bridge: 4.4–4.9 s), summary written at 8.6 s (`mistral`) and 7.9 s (`deepseek`), `wait` returned at 12.3 s and 12.2 s; 6/6 idle.
 - 2026-11-07: `kill` now exits the TUI before closing tmux (Esc on a visibly working turn, then `/exit` into the ready composer), so a mid-turn kill kept the native ID in about 1 s and `resume` worked; `ahelpa interrupt` sends Esc and leaves the session in `needs_attention` for `send` or `task`.
 - 2026-11-08: owner decision that a helper is its ahelpa ID and native resume is optional: `kill` no longer interrupts and exits the TUI to keep the native ID; it closes tmux at once. The ID is still recorded from the exit screen after DONE.
+- 2026-12-22: Vibe 3.2.7 broke the driver in four places, all found by `scripts/drift-check.ts` and a screen-only probe. (1) `mistral-large-4-0-3` is now `mistral-large-4-0`, and an unknown alias runs Mistral 5 Flash. (2) An agent file may no longer set `safety` or `bypass_tool_permissions` ("What runs without asking is the approval policy's"), so a helper would have stopped for approvals; the driver passes `--auto-approve`, which has covered resumed sessions since 3.2.2. (3) The composer's rule gained the policy (`· ahelpa helper · auto approve ─`). (4) With a legacy API key saved, a `Sign in with your Mistral account` box replaces the composer 0.5–0.75 s after it is drawn (two samples, frames every 0.25 s); a task sent in that gap would press its `Sign in now`, so readiness now has to hold for 1.5 s and the box ends the launch with the reason. The default moved to `mistral-5-flash` / `max`, Vibe's own default, under the owner's decision of the same day to launch the newest model. `mistral` and `deepseek` each finished a one-line task `idle` on 3.2.7; after the 1.5 s wait was added, both launches stopped in 10 s naming the sign-in, with no key pressed. Resume, interrupt and a mid-turn kill on 3.2.7 wait for that sign-in.

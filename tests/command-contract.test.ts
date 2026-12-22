@@ -94,8 +94,8 @@ describe("command contract", () => {
     expect(codex).toContain("reviewer: gpt-6.3-astra; effort: medium");
     expect(codex).not.toContain("advisor");
     const claude = renderModelsText("claude-code");
-    expect(claude).toContain("advisor (default): claude-fable-5-2; effort: medium");
-    expect(claude).toContain("worker: claude-sonnet-5-5; effort: high");
+    expect(claude).toContain("advisor (default): claude-opus-5-6; effort: high");
+    expect(claude).toContain("worker: claude-opus-5-6; effort: high");
     expect(claude).toContain("model defaults may differ from launch defaults");
     expect(renderModelsText("kimi-code")).not.toContain("Launch defaults");
   });

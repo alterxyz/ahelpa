@@ -63,22 +63,22 @@ test("unknown names and models share full second-layer disclosure with host-cont
   expect(directory).toContain("CC-Switch");
   expect(directory).toContain("cc-switch-deep-seek/deepseek-flash; effort: high");
   expect(directory).toContain("magpie/opencode-go/glm-5.3; effort: high");
-  expect(directory).toContain("magpie/tokener/kimi-k3; effort: high");
-  expect(directory).toContain("magpie/tokener/MiniMax-M2.5; effort: high");
+  expect(directory).toContain("magpie/opencode-go/kimi-k3.1-pro; effort: high");
+  expect(directory).toContain("magpie/opencode-go/minimax-m4; effort: high");
   expect(directory).toEndWith("Use ahelpa models <name> for model options.");
   expect(renderModelsText("gpt")).toBe(renderModelsText("codex"));
   expect(renderModelsText("agy")).toBe(renderModelsText("gemini"));
 });
 
 test.each([
-  ["mistral", "mistral-large-4-0-3", "high"],
+  ["mistral", "mistral-5-flash", "max"],
   ["deepseek", "deepseek-v4-1-flash-1017", "high"],
   ["deepseek-pi", "cc-switch-deep-seek/deepseek-flash", "high"],
   ["pi", "cc-switch-deep-seek/deepseek-flash", "high"],
   ["glm", "magpie/opencode-go/glm-5.3", "high"],
-  ["kimi", "magpie/tokener/kimi-k3", "high"],
-  ["minimax", "magpie/tokener/MiniMax-M2.5", "high"],
-  ["stealth-amber", "magpie/tokener/MiniMax-M2.5", "high"],
+  ["kimi", "magpie/opencode-go/kimi-k3.1-pro", "high"],
+  ["minimax", "magpie/opencode-go/minimax-m4", "high"],
+  ["stealth-amber", "magpie/opencode-go/minimax-m4", "high"],
 ] as const)("%s uses the agreed profiles", (name, model, effort) => {
   const driver = getDriver(name);
   for (const role of ["worker", "reviewer"] as const) {
@@ -89,24 +89,27 @@ test.each([
   // editor; Vibe's latest turn shows DONE above the composer.
   const output = ["deepseek-pi", "pi", "glm", "kimi", "minimax", "stealth-amber"].includes(name)
     ? ` [AHELPA:DONE]\n\n${"─".repeat(80)}\n\n${"─".repeat(80)}\n~/project\n0.0%/1.0M`
-    : "> task\n───\n  [AHELPA:DONE]\n─── Mistral Large 4[high] · ahelpa helper ─\n>\n";
+    : "> task\n───\n  [AHELPA:DONE]\n─── Mistral Large 4[high] · ahelpa helper · auto approve ─\n>\n";
   expect(driver.detectStatus(output)).toBe("idle");
   expect(driver.detectOutcome(output).status).toBe("idle");
 });
 
 test("public catalogs separate models while accepting other Vibe aliases", () => {
   expect(getDriver("mistral").modelCatalog.models.map(model => model.name))
-    .toEqual(["mistral-large-4-0-3", "mistral-medium-3.5"]);
+    .toEqual(["mistral-5-flash", "mistral-large-4-0"]);
   expect(getDriver("deepseek").modelCatalog.models).toEqual([
     { name: "deepseek-v4-1-flash-1017", efforts: ["low", "high", "max"], defaultEffort: "high" },
   ]);
   expect(getDriver("glm").modelCatalog.models).toEqual([
     { name: "magpie/opencode-go/glm-5.3", efforts: ["low", "high", "max"], defaultEffort: "high" },
+    { name: "magpie/opencode-go/glm-5.4", efforts: ["low", "high", "max"], defaultEffort: "high" },
   ]);
   expect(getDriver("kimi").modelCatalog.models).toEqual([
+    { name: "magpie/opencode-go/kimi-k3.1-pro", efforts: ["low", "high", "max"], defaultEffort: "high" },
     { name: "magpie/tokener/kimi-k3", efforts: ["low", "high", "max"], defaultEffort: "high" },
   ]);
   expect(getDriver("minimax").modelCatalog.models).toEqual([
+    { name: "magpie/opencode-go/minimax-m4", efforts: ["low", "medium", "high", "xhigh", "max"], defaultEffort: "high" },
     { name: "magpie/tokener/MiniMax-M2.5", efforts: ["low", "high", "max"], defaultEffort: "high" },
     { name: "magpie/tokener/stealth-amber", efforts: ["low", "high", "max"], defaultEffort: "high" },
   ]);
@@ -149,10 +152,10 @@ describe("name and harness persistence", () => {
       expect(row.effort).toBe("high");
     }
     if (name === "glm") expect(row.model).toBe("magpie/opencode-go/glm-5.3");
-    if (name === "kimi") expect(row).toMatchObject({ model: "magpie/tokener/kimi-k3", effort: "high" });
-    if (name === "minimax") expect(row).toMatchObject({ model: "magpie/tokener/MiniMax-M2.5", effort: "high" });
+    if (name === "kimi") expect(row).toMatchObject({ model: "magpie/opencode-go/kimi-k3.1-pro", effort: "high" });
+    if (name === "minimax") expect(row).toMatchObject({ model: "magpie/opencode-go/minimax-m4", effort: "high" });
     if (name === "deepseek") expect(row.model).toBe("deepseek-v4-1-flash-1017");
-    if (name === "mistral") expect(row.model).toBe("mistral-large-4-0-3");
+    if (name === "mistral") expect(row.model).toBe("mistral-5-flash");
     if (name === "devin") expect(row).toMatchObject({ model: "swe-2-flash", effort: "medium" });
     if (name === "grok") expect(row).toMatchObject({ model: "grok-4.7", effort: "high" });
   });

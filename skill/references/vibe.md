@@ -2,7 +2,9 @@
 
 Public names: `mistral` and `deepseek`. Their nicknames are `vibe` and `deepseek-vibe`, respectively.
 
-The `mistral` and `deepseek` types use the Vibe harness. `deepseek` is the subscription-first route with `deepseek-pi` as its API backup; `mistral` remains opt-in. `deepseek` has one bounded task-quality trial and `mistral` none (see [profiles](profiles.md#deepseek)). Install `vibe` ≥ 3.1.0 on PATH and complete Vibe sign-in first. Version 3.1.0 is the tested baseline. `ahelpa doctor mistral` reads the installed `mistral-vibe` dist-info metadata without executing Vibe, flagging older installs. Unrecognized distributions report an unknown version. Sign-in stays `unknown`: doctor does not read the OS keychain, and the first turn verifies authentication.
+The `mistral` and `deepseek` types use the Vibe harness. `deepseek` is the subscription-first route with `deepseek-pi` as its API backup; `mistral` remains opt-in. `deepseek` has one bounded task-quality trial and `mistral` none (see [profiles](profiles.md#deepseek)). Install `vibe` ≥ 3.2.7 on PATH and complete Vibe sign-in first. Version 3.2.7 is the tested baseline; older ones do not know the current model aliases or approval flag. `ahelpa doctor mistral` reads the installed `mistral-vibe` dist-info metadata without executing Vibe, flagging older installs. Unrecognized distributions report an unknown version. Sign-in stays `unknown`: doctor does not read the OS keychain, and the first turn verifies authentication.
+
+Vibe is retiring its older API keys (seen 2026-12-22). With one saved, a box titled `Sign in with your Mistral account` replaces the composer less than a second after it is drawn. ahelpa never answers it: the launch stops with `vibe asks for a Mistral account sign-in`. Run `vibe` once in a terminal, press Enter and finish the sign-in in the browser.
 
 ```bash
 ahelpa doctor mistral
@@ -12,14 +14,16 @@ ahelpa launch mistral --role reviewer --effort high --file ./review.md
 
 ## Model and effort
 
-For `mistral`, `worker` (default) and `reviewer` both use `mistral-large-4-0-3` / `high`. `advisor` is unsupported. Explicit `--model` and `--effort` override their respective role defaults.
+For `mistral`, `worker` (default) and `reviewer` both use `mistral-5-flash` / `max`, Vibe's own default since 3.2 (Mistral 5 Flash, public preview). `advisor` is unsupported. Explicit `--model` and `--effort` override their respective role defaults.
 
-Mistral model catalog (observed on 2026-11-06, Vibe 3.1.0):
+Mistral model catalog (observed on 2026-12-22, Vibe 3.2.7):
 
 | Alias | Thinking levels |
 | --- | --- |
-| `mistral-large-4-0-3` | `low`, `medium`, `high` (vendor default: `high`) |
-| `mistral-medium-3.5` | `off`, `high` |
+| `mistral-5-flash` | `low`, `high`, `max` (vendor default: `max`) |
+| `mistral-large-4-0` | `low`, `medium`, `high` (vendor default: `high`) |
+
+Vibe 3.2 renamed `mistral-large-4-0-3` to `mistral-large-4-0` and dropped `mistral-medium-3.5`. ahelpa maps the old Large 4 name to the new one, so sessions stored before the rename resume on the same model.
 
 ### Other aliases observed on Vibe
 
@@ -32,17 +36,15 @@ These remain usable with `--model`, but are not listed in the `mistral` catalog.
 
 The driver accepts aliases matching `^[\w.:-]+$` and effort `off|low|medium|high|max`. Vibe may warn and still send an unsupported thinking level; select a level appropriate to the model. Runtime `ahelpa model` switching is unsupported.
 
-Vibe has no thinking CLI flag, and `--model` is headless-only. On launch and resume the tmux pane first writes a mode-0600 `ahelpa-helper.toml` in the delivery directory, then starts Vibe with it:
+Vibe's `--thinking` flag applies to new sessions only, so ahelpa keeps model and thinking in a file that also covers resume. On launch and resume the tmux pane first writes a mode-0600 `ahelpa-helper.toml` in the delivery directory, then starts Vibe with it:
 
 ```toml
-safety = "yolo"
-bypass_tool_permissions = true
-active_model = "mistral-large-4-0-3"
-[models."mistral-large-4-0-3"]
-thinking = "high"
+active_model = "mistral-5-flash"
+[models."mistral-5-flash"]
+thinking = "max"
 ```
 
-The quoted model table key matters for aliases containing dots. The sparse table merges with Vibe's routed model; it needs no provider or API name. `VIBE_AGENT_PATHS` holds a JSON array containing the delivery directory and `--agent ahelpa-helper` selects the file. The composer's top rule then reads `<Model>[<thinking>] · ahelpa helper`. If the resolved launch settings omit effort, the file omits `thinking` and Vibe's model default applies. An alias Vibe does not know makes it fall back to another model with only a warning; the driver stops the launch instead (`vibe model <alias> is not available`).
+The quoted model table key matters for aliases containing dots. The sparse table merges with Vibe's routed model; it needs no provider or API name. `VIBE_AGENT_PATHS` holds a JSON array containing the delivery directory and `--agent ahelpa-helper` selects the file. The composer's top rule then reads `<Model>[<thinking>] · ahelpa helper · auto approve`. If the resolved launch settings omit effort, the file omits `thinking` and Vibe's model default applies. An alias Vibe does not know makes it fall back to another model with only a warning; the driver stops the launch instead (`vibe model <alias> is not available`).
 
 ## DeepSeek through the Mistral subscription
 
@@ -69,16 +71,16 @@ Omitting effort omits only `thinking`. Other aliases keep sparse overrides. Per-
 The helper is Vibe's own interactive TUI in tmux, operated like a person at the terminal:
 
 ```text
-VIBE_ENABLE_AUTO_UPDATE=false VIBE_ENABLE_UPDATE_CHECKS=false VIBE_AGENT_PATHS='["<delivery>"]' vibe --trust --agent ahelpa-helper --add-dir <delivery>/vibe-hook [--resume <id>]
+VIBE_ENABLE_AUTO_UPDATE=false VIBE_ENABLE_UPDATE_CHECKS=false VIBE_AGENT_PATHS='["<delivery>"]' vibe --trust --auto-approve --agent ahelpa-helper --add-dir <delivery>/vibe-hook [--resume <id>]
 ```
 
 `<delivery>/vibe-hook/.vibe/hooks.toml` holds one `post_agent` hook for the main agent. When a turn ends it wakes the daemon, so a printed signal settles within about half a second instead of at the next 3 s poll. Its payload names no input, so it never decides anything: a turn without a signal still waits about 12 s of a quiet screen. It does not fire on Escape.
 
-`--trust` applies only to this invocation; ahelpa writes neither `~/.vibe` configuration nor its trusted-folder list. Vibe itself keeps its usual history, session logs and UI caches under `~/.vibe`. The session agent enables unattended tool execution (`safety = "yolo"`, `bypass_tool_permissions = true`), so no approval dialog appears. `--safe` is refused on launch and resume because lower-permission Vibe agents are unverified.
+`--trust` applies only to this invocation; ahelpa writes neither `~/.vibe` configuration nor its trusted-folder list. Vibe itself keeps its usual history, session logs and UI caches under `~/.vibe`. `--auto-approve` lets tools run unattended in this session, new or resumed, so no approval dialog appears; since 3.2 Vibe ignores permission settings in an agent file. It has no effect where an administrator set `enable_auto_approve = false`; the launch then stops, because the composer never shows `auto approve`. `--safe` is refused on launch and resume because lower-permission Vibe agents are unverified.
 
 The screen is the authority. Vibe is full screen: a capture is the visible viewport, newest output at the bottom.
 
-- Ready: the composer's top rule shows `· ahelpa helper`, the line below is an empty `>`. During start-up the rule first shows the default agent (`· accept edits`) with `Initializing…`; the driver waits for the session agent.
+- Ready: the composer's top rule shows `· ahelpa helper · auto approve` and the line below is an empty `>`, for 1.5 s (a sign-in box may replace it just after it is drawn). During start-up the rule first shows the default agent (`· accept edits`) with `Initializing…`; the driver waits for the session agent.
 - Working: a spinner line such as `Generating… (12s Esc/Ctrl+C to interrupt)`, `Running command…` or `Thinking…` above the composer.
 - Done: `[AHELPA:DONE]` or `[AHELPA:NEED_HELP:tags]` alone on a line in the latest turn (the last `> ` user line), after the last spinner line. The scrollbar thumb glyph that Vibe draws in the last column is ignored.
 - Vibe renders replies as Markdown. A signal written on the line right after text, without a blank line, joins that paragraph (`text [AHELPA:DONE]`) and is not a signal; the turn then ends without one and the daemon's single completion nudge usually recovers it.
@@ -88,7 +90,7 @@ Esc interrupts a running turn and keeps the session (`Interrupted · What should
 
 ## Resume and stopping
 
-`/exit` quits without a confirmation and prints `Or: vibe --resume <id>`, where `<id>` is the first 8 hex digits of Vibe's session ID. That is the resume token: the daemon records it while the helper drains after DONE, as for Claude Code and Codex. `kill` never fetches a missing token; one a resumed helper inherited is kept. `ahelpa interrupt` stops one turn and keeps the session. `vibe --resume` accepts both the 8-digit form and the full UUID that the earlier bridge recorded, so old sessions resume unchanged. Resume shows the earlier turns and keeps the same session ID.
+`/exit` quits without a confirmation and prints `Or: vibe --resume <id>`, where `<id>` is Vibe's full session ID (its first 8 hex digits before 3.2.5). That is the resume token: the daemon records it while the helper drains after DONE, as for Claude Code and Codex. `kill` never fetches a missing token; one a resumed helper inherited is kept. `ahelpa interrupt` stops one turn and keeps the session. `vibe --resume` accepts both the 8-digit form and the full UUID that the earlier bridge recorded, so old sessions resume unchanged. Resume shows the earlier turns and keeps the same session ID.
 
 Killing the tmux session stops Vibe, its app server and any running tool; ahelpa runs no process cleanup of its own.
 
