@@ -136,14 +136,22 @@ function command(opts: LaunchOptions, resumeId?: string): string {
 }
 
 // The footer's right side: `[(provider) ]model[ • level]`. Pi clamps an
-// unsupported thinking level without a warning; this is where it shows.
+// unsupported thinking level without a warning; this is where it shows. Usage
+// figures on its left grow with the session, and Pi cuts the right side at the
+// pane edge without a mark ("… (auto)  opencode-go/kimi-k3.1-pro • hig" on a
+// resume at 80 columns, 1.11.0): a cut line only has to agree as far as it goes.
 function verifyModel(output: string, expected: { model?: string; effort?: string } | undefined): void {
-  const right = output.split("\n").at(-1)?.match(/ {2,}(\S.*)$/)?.[1];
+  const lines = output.split("\n");
+  const [, gap, right] = lines.at(-1)?.match(/( {2,})(\S.*)$/) ?? [];
   if (!expected || !right) return;
   const applied = right.replace(/^\([^)]*\) /, "").split(" → ")[0];
   const [model, level = "none"] = applied.split(" • ");
   const wantModel = expected.model?.slice(expected.model.indexOf("/") + 1);
   const wantLevel = expected.effort === "off" ? "thinking off" : expected.effort;
+  const width = Math.max(...lines.map(line => /^─+$/.test(line) ? line.length : 0));
+  // The right side always ends at the pane edge; only a cut (or exact) fit leaves the minimum gap of two spaces.
+  const cut = gap.length === 2 && width > 0 && lines.at(-1)!.length >= width;
+  if (cut && `${wantModel ?? model} • ${wantLevel ?? level}`.startsWith(applied)) return;
   if ((wantModel !== undefined && model !== wantModel) || (wantLevel !== undefined && level !== wantLevel)) {
     throw new Error(`Pi applied ${applied} instead of the requested ${[wantModel, expected.effort].filter(Boolean).join(" / ")}`);
   }

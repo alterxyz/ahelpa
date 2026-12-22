@@ -139,6 +139,18 @@ test("Pi startup rejects a model or thinking level the footer shows Pi did not a
   await expect(start("cc-switch-deep-seek/deepseek-flash", "minimal", "deepseek-flash • high")).rejects.toThrow("applied deepseek-flash • high");
   await expect(start("p/m", "high", "m")).rejects.toThrow("instead of the requested m / high");
   await expect(start("p/m", undefined, "other • high")).rejects.toThrow("applied other");
+  // A model without thinking levels ends at the pane edge too: that is no cut.
+  await expect(start("p/deepseek-flash", "high", `${" ".repeat(7)}deepseek-flash`)).rejects.toThrow("requested deepseek-flash / high");
+  // On a resume the usage figures leave less room and Pi cuts the right side (1.11.0, 2026-12-22).
+  const resumed = (model: string, effort: string, stats: string, right: string) => {
+    driver.buildResumeCommand!({ cwd: "/tmp/project", sessionId: "pi-check", model, effort, resumeId: id });
+    const footer = `${stats}  ${right}`.slice(0, 80);
+    return driver.prepareForResume!("pi-check", runtime([screen("", {}).replace(/\n[^\n]*$/, `\n${footer}`)]));
+  };
+  const stats = "↑35k ↓739 R154k CH94.6% $0.109 2.7%/1.0M (auto)";
+  await resumed("magpie/opencode-go/kimi-k3.1-pro", "high", stats, "opencode-go/kimi-k3.1-pro • high");
+  await resumed("magpie/opencode-go/kimi-k3.1-pro", "high", `${stats} (sub)`, "opencode-go/kimi-k3.1-pro • high");
+  await expect(resumed("magpie/opencode-go/kimi-k3.1-pro", "high", stats, "opencode-go/kimi-k3.1-pro • low")).rejects.toThrow("applied opencode-go/kimi-k3.1-pro • low");
   // Each launch is checked once; a later startup without a launch command is not.
   await driver.prepareForTask("pi-check", runtime([screen("", { right: "other • low" })]));
 });
