@@ -47,6 +47,12 @@ Fixed the same night: launch escapes the hooks table and toggles; drivers name t
 - [x] **Drift-check cadence: weekly, started by a look at versions, with no timer.** `--dry-run` reads the installed versions and launches nothing; a weekly maintenance pass runs it and re-verifies only the helpers it marks `would check`. A timer was not used: a failed check needs someone to fix a driver, so an unattended run would only leave a report. The eight days without a run (2026-12-10 to 12-18) saw Codex move 0.176 → 0.177.3 → 0.178.0, Claude Code 2.1.332 → 2.1.346, agy 1.5.28 → 1.5.32 and Pi 1.7.0 → 1.10.0.
 - [x] **Codex hooks review after a submit: not seen on 0.178.0.** With changed plugin hooks still unapproved, Codex 0.178.0 did not stop the turn at "Hooks need review". It printed `Hook failed` with `plugin contents changed; hook approval required` for each hook and carried on, so the helper ran without those hooks, as it does after the Escape at startup. The Codex gate passed and 2 of 2 launches finished, both after the extra Enter. One machine, one day: if the stop comes back, the choice left to the owner (press Escape on that menu or not) comes back with it.
 
+## Done (2026-12-22)
+
+- [x] All helper CLIs updated and re-verified; the round is now a repo skill, `.claude/skills/refresh-upstreams/`, that starts from the new read-only `scripts/upstream-check.ts` (CLI versions, new models, defaults a CLI no longer lists). It covers model providers as well as CLIs.
+- [x] Three drivers were behind their CLI, each found by a gate run and not by a user: Devin 3000.18 (`┃` echo), Vibe 3.2 (renamed Large 4, approval policy flag, new composer rule, sign-in box), and Pi's footer, which cuts a long model name on a resumed session.
+- [x] **A composer that is drawn is not yet a composer that stays.** Vibe's sign-in box takes its place 0.5–0.75 s later, and an Enter sent in between would press `Sign in now`. The Vibe driver waits for 1.5 s of an unchanged ready state. Check other drivers for the same gap when their CLI gains a startup dialog.
+
 ## Open
 
 - [ ] **Bracketed paste as the transport** (`tmux load-buffer` + `paste-buffer -p`, then Enter once the draft shows and the screen settles). Switch a CLI only when drift-check shows its `submitNudged` or failure rate rising; Claude 2.1.332 shows none.
@@ -54,4 +60,4 @@ Fixed the same night: launch escapes the hooks table and toggles; drivers name t
 - [ ] **A composer check before `send`**, not only the trust-screen refusal. A contract change: hosts may use `send` to answer a helper's question. With it, decide what `send`/`task` do when the pane cannot be read: they still type (refusing broke 8 tests that have no pane, so it was backed out on 2026-12-10).
 - [ ] **`doctor` shows "verified here on <version>"** from `verified-versions.json`.
 - [ ] **Mistral Large and task files.** Once on 2026-12-10 it refused a task because the task file's content is "data, not instructions". Watch for it in real use; if it recurs, the task instruction may need to say that the file is the user's own task.
-- [ ] **Turn anchoring on our instruction text** for drivers that still key on a glyph (Devin's echo moved from `❭` to `│` in 3000.17).
+- [ ] **Turn anchoring on our instruction text** for drivers that still key on a glyph (Devin's echo moved from `❭` to `│` in 3000.17 and to `┃` in 3000.18; both broke resume).

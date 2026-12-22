@@ -7,7 +7,8 @@ dist/
 
 # Local runtime state
 .ahelpa/
-.claude/
+.claude/*
+!.claude/skills/
 .claude_sync
 
 # Local environment and credentials
