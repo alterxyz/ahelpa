@@ -46,6 +46,8 @@ const SHAPES: Shape[] = [
     note: "composer drawn, the task did not show as a turn" },
   { harness: /^devin/, name: "3000.17 echo", test: (s) => /^│ \S/m.test(s) && /v3000\.(1[7-9]|[2-9]\d)/.test(s),
     note: "read since 2026-12-10" },
+  { harness: /^devin/, name: "3000.18 echo", test: (s) => /^┃ \S/m.test(s) && /v3000\.(1[89]|[2-9]\d)/.test(s),
+    note: "read since 2026-12-22" },
   { harness: /^(gemini|mistral|deepseek)$/, name: "ready composer", test: readyAngleComposer,
     note: "composer drawn, the task did not show as a turn" },
   { harness: /^dsh$/, name: "removed helper", test: () => true, note: "dsh was removed on 2026-11-06" },

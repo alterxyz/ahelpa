@@ -148,26 +148,28 @@ const turn17 = (task = "a") => `│ Please read and complete the task described 
 const answered17 = (task = "a", signal = "[AHELPA:DONE]") => `${turn17(task)} ✓ Read ./task-${task}.md · 2 lines\n ✓ Wrote ./r/summary.md +1\n\n Finished.\n\n ${signal}\n\n`;
 const done17 = (task = "a") => banner17 + answered17(task) + idle(titled);
 
-test("devin 3000.17: a turn is the latest │ echo, and the status line may go on after the hint", async () => {
-  expect(driver.detectOutcome(done17())).toEqual({ status: "idle", needHelpTags: null });
+// 3000.18.2 draws the same echo with "┃" (2026-12-22).
+test.each([["3000.17", "│"], ["3000.18", "┃"]])("devin %s: a turn is the latest %s echo, and the status line may go on after the hint", async (_version, bar) => {
+  const [turn, answered, done] = [turn17, answered17, done17].map(text => (...args: string[]) => text(...args as [string?]).replaceAll("│", bar));
+  expect(driver.detectOutcome(done())).toEqual({ status: "idle", needHelpTags: null });
   // The echo names both signals, one wrapped alone onto its own line; neither counts.
-  expect(driver.detectStatus(banner17 + turn17() + "\n" + idle())).toBe("running");
+  expect(driver.detectStatus(banner17 + turn() + "\n" + idle())).toBe("running");
   // A follow-up or resumed turn: the earlier signal belongs to the earlier turn.
   const thinking = busy("⠀⢰ Thinking · 1s (esc twice to interrupt) · (13c)");
-  const followUp = banner17 + answered17("a") + turn17("b");
+  const followUp = banner17 + answered("a") + turn("b");
   expect(driver.detectStatus(followUp + thinking)).toBe("running");
   expect(driver.detectActivity(followUp + thinking)).toBe("working");
   expect(driver.acceptsInput!(followUp + thinking)).toBe(false);
   expect(driver.detectStatus(followUp + " Finished without the signal.\n\n" + idle(titled))).toBe("running");
-  expect(driver.detectOutcome(banner17 + answered17("a") + answered17("b", "[AHELPA:NEED_HELP:input]") + idle(titled)))
+  expect(driver.detectOutcome(banner17 + answered("a") + answered("b", "[AHELPA:NEED_HELP:input]") + idle(titled)))
     .toEqual({ status: "error", needHelpTags: ["input"] });
-  // Submission and resume find the │ echo.
-  expect(await driver.afterTaskSubmitted("test", runtime([followUp + thinking]), { beforeOutput: done17() })).toBe(true);
-  await driver.prepareForResume!("test", runtime([done17()]));
+  // Submission and resume find the echo.
+  expect(await driver.afterTaskSubmitted("test", runtime([followUp + thinking]), { beforeOutput: done() })).toBe(true);
+  await driver.prepareForResume!("test", runtime([done()]));
   // An unknown name says so, then opens a new, empty conversation.
   await expect(driver.prepareForResume!("test", runtime([`No session found matching 'nope'\n\n${banner17}${idle()}`])))
     .rejects.toThrow("did not find the conversation");
-  const exit17 = `${banner17}${answered17()}│ /exit\n\n devin -r petalite-slug\n resumes this session · devin -r lists recent sessions\n\nbash-3.2$`;
+  const exit17 = `${banner17}${answered()}${bar} /exit\n\n devin -r petalite-slug\n resumes this session · devin -r lists recent sessions\n\nbash-3.2$`;
   expect(driver.extractResumeToken!(exit17)).toBe("petalite-slug");
   expect(driver.acceptsInput!(exit17)).toBe(false);
 });

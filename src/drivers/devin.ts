@@ -5,14 +5,14 @@ import { addReadiness, executableReadiness, findReadinessExecutable, isVersion, 
 import { scanSentinels } from "./sentinels";
 import type { AgentDriver, DriverRuntime, LaunchOptions, ReadinessRuntime, ResumeOptions } from "./types";
 
-export const DEVIN_TESTED_VERSION = "3000.17.16";
+export const DEVIN_TESTED_VERSION = "3000.18.2";
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 // Devin model IDs carry their effort, sometimes followed by a speed tier
 // ("claude-opus-5-5-high-fast", "gpt-6-2-astra-high-priority", "swe-2-high-lightning").
 const SUFFIX = new RegExp(`-(${EFFORTS.join("|")})(?:-(?:fast|priority|lightning))?$`);
 
 // Devin CLI's own TUI in tmux (3000.14.30821, 2026-11-19, at 80x24, 120x30 and
-// 160x45; 3000.17.16, 2026-12-10, at 80x24). An inline renderer: earlier turns
+// 160x45; 3000.17.16, 2026-12-10, and 3000.18.2, 2026-12-22, at 80x24). An inline renderer: earlier turns
 // stay in scrollback, and the live region at the bottom is a status line, the
 // composer between two rules (the top one may carry the session title at its
 // right), then a footer.
@@ -27,8 +27,8 @@ const PLACEHOLDER = "Ask Devin to build features, fix bugs, or work on your code
 // "Thinking"; 3000.17 may add more after the hint ("… (esc twice to interrupt) · (13c)").
 const WORKING = /\(esc twice to interrupt\)/;
 // A submitted turn at column 0: "❭ text" with wrapped lines indented by two spaces
-// (3000.14), or "│ text" with "│" starting every line of it (3000.17).
-const USER_TURN = /^(?:❭ \S.*(?:\n {2}\S.*)*|│ \S.*(?:\n│(?: .*)?)*)/gm;
+// (3000.14), or "│ text" with "│" starting every line of it (3000.17; "┃" since 3000.18).
+const USER_TURN = /^(?:❭ \S.*(?:\n {2}\S.*)*|([│┃]) \S.*(?:\n\1(?: .*)?)*)/gm;
 // devin prints one line and exits for a model it does not know or the plan excludes:
 // "Error: Unknown model: 'x'", "Error: Upgrade to Pro to access this model (...)".
 const START_ERROR = /^Error: (.+)$/m;
@@ -151,6 +151,7 @@ export const devinDriver: AgentDriver = {
     models: [
       { name: "swe-2-flash", efforts: ["medium", "high", "max"], defaultEffort: "medium" },
       { name: "swe-2", efforts: ["medium", "high", "max"], defaultEffort: "medium" },
+      { name: "swe-2-1", efforts: ["low", "medium", "high", "xhigh", "max"], defaultEffort: "medium" },
     ],
     effortNote: "Devin model IDs carry their effort (swe-2-flash-medium = --model swe-2-flash --effort medium); a suffixed --model needs a matching --effort. The Free plan offers swe-2-flash-medium only; `devin models` lists what your account offers. Runtime model switching and --safe are not supported.",
   },
